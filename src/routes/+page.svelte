@@ -4,7 +4,7 @@
   import { page } from '$app/state';
   import { themeStore } from '$lib/stores/theme';
   import { launcherStore, isLaunching, activeProcesses, robloxPath } from '$lib/stores/launcher';
-  import { updaterStore, updateAvailable, isChecking } from '$lib/stores/updater';
+  import { updaterStore, updateAvailable, updateInfo, isChecking } from '$lib/stores/updater';
   import { notifications } from '$lib/stores/notifications';
   import { launcherSettings } from '$lib/stores/settings';
   import Card from '$lib/components/ui/Card.svelte';
@@ -178,7 +178,7 @@
               { placeId: 258258996, name: 'Arsenal', playing: 15000, visits: 8.5e9, genre: 'FPS' },
               { placeId: 4716045691, name: 'Doors', playing: 22000, visits: 6.2e9, genre: 'Horror' },
             ]} (game)
-              <GameCard({ game }) />
+              <GameCard {game} />
             {/each}
           </div>
         </div>
@@ -245,7 +245,7 @@
               { placeId: 1818, name: 'Work at a Pizza Place', lastPlayed: '2 hours ago' },
               { placeId: 2753915549, name: 'Blox Fruits', lastPlayed: 'Yesterday' },
               { placeId: 6872274481, name: 'Pet Simulator X', lastPlayed: '3 days ago' },
-            ] as const} (game)
+            ]} (game)
               <Card variant="interactive" padding="md" onclick={() => quickLaunchPlaceId = String(game.placeId)}>
                 <div class="flex items-center gap-3">
                   <div class="p-2 rounded-lg bg-primary/10 text-primary">
@@ -314,11 +314,3 @@
   <!-- Update Modal -->
   <UpdateModal {showUpdateModal} onClose={() => showUpdateModal = false} />
 </div>
-
-<script lang="ts" context="module">
-  // Import GameCard component for the popular games section
-  import GameCard from '$lib/components/launcher/GameCard.svelte';
-  
-  // Make it available in the template
-  export { GameCard };
-</script>

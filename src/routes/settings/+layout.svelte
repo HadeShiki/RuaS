@@ -38,7 +38,7 @@
           <Icon name="menu" class="w-5 h-5" />
         </button>
         <h1 class="font-bold text-xl text-base-content">Settings</h1>
-        <div class="w-10" />
+        <div class="w-10"></div>
       </div>
     </header>
 

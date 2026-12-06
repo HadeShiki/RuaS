@@ -70,7 +70,7 @@
   }
 
   .btn-ripple:active::after {
-    @apply animate-ripple;
+    animation: ripple 400ms ease-out;
   }
 
   .skeleton {
@@ -82,7 +82,7 @@
       var(--color-surface-2) 75%
     );
     background-size: 200% 100%;
-    @apply animate-shimmer;
+    animation: shimmer 1.5s linear infinite;
   }
 
   .card-interactive {
@@ -131,7 +131,7 @@
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    @apply bg-base-400;
+    background-color: #253143;
   }
 }
 

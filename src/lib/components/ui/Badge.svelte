@@ -9,7 +9,7 @@
     class: className,
     id,
     'data-testid': testId,
-    $$restProps
+    ...restProps
   } = $props();
 
   const variantClasses = {
@@ -31,7 +31,7 @@
   class="badge {variantClasses[variant]} {sizeClasses[size]} {className ?? ''}"
   {id}
   data-testid={testId}
-  {...$$restProps}
+  {...restProps}
 >
   {#if dot}
     <span class="badge-dot" aria-hidden="true"></span>
@@ -41,6 +41,11 @@
 
 <style>
   .badge-dot {
-    @apply w-1.5 h-1.5 rounded-full bg-current opacity-70 me-1.5;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: currentColor;
+    opacity: 0.7;
+    margin-inline-end: 0.375rem;
   }
 </style>

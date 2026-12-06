@@ -81,7 +81,7 @@
                 <button
                   type="button"
                   class="flex items-center gap-3 w-full px-3 py-2 text-sm rounded-lg transition-colors {item.disabled ? 'opacity-50 cursor-not-allowed' : (activeSection === item.id ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:text-base-content hover:bg-base-200')}"
-                  {item.disabled}
+                  disabled={item.disabled}
                   onclick={() => { if (!item.disabled) handleItemClick(item.id); }}
                   aria-current={activeSection === item.id ? 'page' : undefined}
                 >
@@ -100,7 +100,7 @@
           <button
             type="button"
             class="flex items-center gap-3 w-full px-3 py-2 text-sm font-medium rounded-lg transition-colors {item.disabled ? 'opacity-50 cursor-not-allowed' : (activeSection === section.id ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:text-base-content hover:bg-base-200')}"
-            {section.disabled}
+            disabled={section.disabled}
             onclick={() => handleSectionClick(section.id)}
             aria-current={activeSection === section.id ? 'page' : undefined}
           >

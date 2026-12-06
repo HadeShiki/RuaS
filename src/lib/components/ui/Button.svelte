@@ -15,7 +15,7 @@
     class: className,
     id,
     'data-testid': testId,
-    $$restProps
+    ...restProps
   } = $props();
 
   const variantClasses = {
@@ -48,7 +48,7 @@
   {id}
   data-testid={testId}
   onclick={handleClick}
-  {...$$restProps}
+  {...restProps}
 >
   {#if loading}
     <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24">
@@ -68,9 +68,12 @@
 
 <style>
   .btn-icon {
-    @apply flex items-center justify-center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .btn-icon svg {
-    @apply w-4 h-4;
+    width: 1rem;
+    height: 1rem;
   }
 </style>
