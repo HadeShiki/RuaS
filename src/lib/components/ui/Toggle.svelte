@@ -49,6 +49,7 @@
     role="switch"
     aria-checked={checked}
     aria-disabled={disabled}
+    aria-label={label ?? 'Toggle'}
     class="relative inline-flex shrink-0 {sizeClasses[size]} rounded-full border-2 transition-all duration-180 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-base-100 {checked ? 'bg-primary border-primary' : 'bg-base-300 border-base-300'}"
     {disabled}
     onclick={handleClick}

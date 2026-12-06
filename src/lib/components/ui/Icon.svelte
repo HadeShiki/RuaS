@@ -193,7 +193,7 @@
   stroke-linecap="round"
   stroke-linejoin="round"
   class={className}
-  {...$$restProps}
+  {...rest}
 >
   {@html path}
 </svg>

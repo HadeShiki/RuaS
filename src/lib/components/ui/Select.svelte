@@ -19,13 +19,13 @@
     'data-testid': testId,
   } = $props();
 
-  let isOpen = false;
-  let searchQuery = '';
-  let selectedOption: SelectOption | undefined = options.find(o => o.value === value);
-
-  const filteredOptions = options.filter(opt => 
+  let isOpen = $state(false);
+  let searchQuery = $state('');
+  
+  const selectedOption = $derived(options.find(o => o.value === value));
+  const filteredOptions = $derived(options.filter(opt => 
     !opt.divider && opt.label.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  ));
 
   function handleSelect(option: SelectOption) {
     if (option.disabled) return;
@@ -65,18 +65,19 @@
         <span class="text-base-content/50">{placeholder}</span>
       {/if}
     </span>
-    {#if clearable && value && !disabled}
-      <button
-        type="button"
-        class="btn btn-ghost btn-xs btn-circle ml-2"
-        onclick={(e) => { e.stopPropagation(); handleClear(); }}
-        aria-label="Clear selection"
-      >
-        <Icon name="x" class="w-4 h-4" />
-      </button>
-    {/if}
     <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} class="w-4 h-4 text-base-content/50" />
   </button>
+
+  {#if clearable && value && !disabled}
+    <button
+      type="button"
+      class="absolute right-8 top-1/2 -translate-y-1/2 btn btn-ghost btn-xs btn-circle"
+      onclick={(e) => { e.stopPropagation(); handleClear(); }}
+      aria-label="Clear selection"
+    >
+      <Icon name="x" class="w-4 h-4" />
+    </button>
+  {/if}
 
   {#if isOpen}
     <div

@@ -41,13 +41,13 @@
       {#each Array(5) as _, i}
         <Card padding="md" class="animate-pulse">
           <div class="flex gap-4">
-            <div class="w-24 h-14 rounded-lg bg-base-200" />
+            <div class="w-24 h-14 rounded-lg bg-base-200"></div>
             <div class="flex-1 space-y-3">
-              <div class="h-4 w-3/4 bg-base-200 rounded" />
-              <div class="h-3 w-1/2 bg-base-200 rounded" />
+              <div class="h-4 w-3/4 bg-base-200 rounded"></div>
+              <div class="h-3 w-1/2 bg-base-200 rounded"></div>
               <div class="flex gap-4 text-sm">
-                <div class="h-3 w-20 bg-base-200 rounded" />
-                <div class="h-3 w-20 bg-base-200 rounded" />
+                <div class="h-3 w-20 bg-base-200 rounded"></div>
+                <div class="h-3 w-20 bg-base-200 rounded"></div>
               </div>
             </div>
           </div>

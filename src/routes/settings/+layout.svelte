@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import Sidebar from '$lib/components/ui/Sidebar.svelte';
   import { themeStore } from '$lib/stores/theme';
+  import Icon from '$lib/components/ui/Icon.svelte';
   
   const sections = [
     { id: 'general', label: 'General', icon: 'home' },
@@ -51,7 +52,3 @@
     </div>
   </main>
 </div>
-
-<script>
-  import Icon from '$lib/components/ui/Icon.svelte';
-</script>

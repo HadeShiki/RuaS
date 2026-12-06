@@ -13,6 +13,7 @@
   import Icon from '$lib/components/ui/Icon.svelte';
   import Progress from '$lib/components/ui/Progress.svelte';
   import Tabs from '$lib/components/ui/Tabs.svelte';
+  import GameCard from '$lib/components/launcher/GameCard.svelte';
   import RobloxStatus from '$lib/components/launcher/RobloxStatus.svelte';
   import LaunchButton from '$lib/components/launcher/LaunchButton.svelte';
   import UpdateBanner from '$lib/components/updater/UpdateBanner.svelte';
@@ -176,8 +177,8 @@
               { placeId: 3233893879, name: 'Tower of Hell', playing: 28000, visits: 18e9, genre: 'Obby' },
               { placeId: 258258996, name: 'Arsenal', playing: 15000, visits: 8.5e9, genre: 'FPS' },
               { placeId: 4716045691, name: 'Doors', playing: 22000, visits: 6.2e9, genre: 'Horror' },
-            ] as const} (game)
-              <Import({ game }) />
+            ]} (game)
+              <GameCard({ game }) />
             {/each}
           </div>
         </div>
