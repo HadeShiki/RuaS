@@ -12,7 +12,7 @@
     class: className,
     id,
     'data-testid': testId,
-    $$restProps
+    ...restProps
   } = $props();
 
   const sizeClasses = {
@@ -52,7 +52,7 @@
   class="relative inline-flex {sizeClasses[size]} {shape === 'circle' ? 'rounded-full' : 'rounded-lg'} overflow-hidden bg-base-300 {className ?? ''}"
   {id}
   data-testid={testId}
-  {...$$restProps}
+  {...restProps}
 >
   {#if src}
     <img

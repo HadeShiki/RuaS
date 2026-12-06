@@ -47,7 +47,7 @@
         aria-controls={`${tab.id}-panel`}
         id={`${tab.id}-trigger`}
         class="flex items-center gap-2 px-4 py-2.5 font-medium text-sm whitespace-nowrap transition-all duration-180 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-base-100 {tab.disabled ? 'opacity-50 cursor-not-allowed' : ''} {tabVariantClasses[variant].replace('{active}', (tab.id === activeTab).toString())}"
-        {tab.disabled}
+        disabled={tab.disabled}
         onclick={() => { if (!tab.disabled) onChange?.(tab.id); }}
       >
         {#if tab.icon}

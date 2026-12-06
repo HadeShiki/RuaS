@@ -24,6 +24,9 @@
   let showUpdateModal = false;
   let activeTab = 'dashboard';
   
+  const updateInfoValue = $derived(updateInfo);
+  const updateAvailableValue = $derived(updateAvailable);
+  
   const tabs = [
     { id: 'dashboard', label: 'Dashboard', icon: 'home' },
     { id: 'launch', label: 'Quick Launch', icon: 'play' },
@@ -133,9 +136,9 @@
             <div class="flex items-center justify-between">
               <div>
                 <p class="text-sm text-base-content/70">Version</p>
-                <p class="font-semibold text-base-content font-mono">{$updateInfo?.currentVersion ?? '0.1.0'}</p>
+                <p class="font-semibold text-base-content font-mono">{updateInfoValue?.currentVersion ?? '0.1.0'}</p>
               </div>
-              {#if $updateAvailable}
+              {#if updateAvailableValue}
                 <Badge variant="success" dot>Update Ready</Badge>
               {:else}
                 <Badge variant="neutral">Up to Date</Badge>
