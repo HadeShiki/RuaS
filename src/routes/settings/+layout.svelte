@@ -22,7 +22,7 @@
 <div class="min-h-screen flex">
   <!-- Sidebar -->
   <Sidebar
-    {isOpen: sidebarOpen}
+    isOpen={sidebarOpen}
     onClose={() => sidebarOpen = false}
     {sections}
     activeSection={activeSection}
