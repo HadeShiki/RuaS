@@ -1,0 +1,286 @@
+use crate::core::{AppError, Result};
+use crate::modules::launcher::Launcher;
+use crate::modules::launcher::args::{LaunchConfig, LaunchContext, validate_launch_config};
+use crate::modules::updater::Updater;
+use crate::modules::settings::SettingsManager;
+use crate::ipc::*;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_opener::{open_url, reveal_item_in_dir};
+use std::sync::Arc;
+use tokio::sync::Mutex;
+use tracing::{info, warn};
+
+pub struct LauncherState(pub Arc<Mutex<Launcher>>);
+pub struct UpdaterState(pub Arc<Mutex<Updater>>);
+pub struct SettingsState(pub Arc<Mutex<SettingsManager>>);
+
+#[tauri::command]
+pub async fn get_app_info() -> Result<AppInfo> {
+    Ok(AppInfo {
+        name: "RuaS".to_string(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        author: "Lunar".to_string(),
+        github_repo: "lunar/ruas".to_string(),
+        protocol_scheme: "roblox-player".to_string(),
+    })
+}
+
+#[tauri::command]
+pub async fn detect_roblox(launcher: State<'_, LauncherState>) -> Result<Option<String>> {
+    let launcher = launcher.0.lock().await;
+    match launcher.detect_roblox().await {
+        Ok(path) => Ok(Some(path.display().to_string())),
+        Err(_) => Ok(None),
+    }
+}
+
+#[tauri::command]
+pub async fn get_roblox_path(launcher: State<'_, LauncherState>) -> Result<Option<String>> {
+    let launcher = launcher.0.lock().await;
+    Ok(launcher.get_roblox_path().await.map(|p| p.display().to_string()))
+}
+
+#[tauri::command]
+pub async fn set_roblox_path(path: String, launcher: State<'_, LauncherState>) -> Result<()> {
+    let launcher = launcher.0.lock().await;
+    launcher.set_roblox_path(std::path::PathBuf::from(path)).await
+}
+
+#[tauri::command]
+pub async fn launch_game(request: LaunchRequest, launcher: State<'_, LauncherState>) -> Result<LaunchResponse> {
+    let launcher = launcher.0.lock().await;
+
+    let config = LaunchConfig {
+        place_id: request.place_id,
+        job_id: request.job_id,
+        game_instance_id: request.game_instance_id,
+        is_play_together: request.is_play_together,
+        launch_data: request.launch_data,
+        custom_args: request.custom_args,
+        ..Default::default()
+    };
+
+    let result = launcher.launch_game(config).await?;
+
+    Ok(LaunchResponse {
+        success: result.success,
+        pid: result.pid,
+        place_id: result.place_id,
+        error: result.error,
+    })
+}
+
+#[tauri::command]
+pub async fn launch_from_url(url: String, launcher: State<'_, LauncherState>) -> Result<LaunchResponse> {
+    let launcher = launcher.0.lock().await;
+    let result = launcher.launch_from_url(&url).await?;
+
+    Ok(LaunchResponse {
+        success: result.success,
+        pid: result.pid,
+        place_id: result.place_id,
+        error: result.error,
+    })
+}
+
+#[tauri::command]
+pub async fn get_active_processes(launcher: State<'_, LauncherState>) -> Result<Vec<RobloxProcessInfo>> {
+    let launcher = launcher.0.lock().await;
+    let processes = launcher.get_active_processes().await;
+
+    Ok(processes.into_iter().map(|p| RobloxProcessInfo {
+        pid: p.pid,
+        place_id: p.place_id,
+        started_at: p.started_at.to_rfc3339(),
+        executable_path: p.executable_path,
+    }).collect())
+}
+
+#[tauri::command]
+pub async fn kill_process(pid: u32, launcher: State<'_, LauncherState>) -> Result<bool> {
+    let launcher = launcher.0.lock().await;
+    launcher.kill_process(pid).await
+}
+
+#[tauri::command]
+pub async fn kill_all_processes(launcher: State<'_, LauncherState>) -> Result<usize> {
+    let launcher = launcher.0.lock().await;
+    launcher.kill_all_processes().await
+}
+
+#[tauri::command]
+pub async fn check_updates(updater: State<'_, UpdaterState>) -> Result<UpdateInfo> {
+    let updater = updater.0.lock().await;
+    let info = updater.check_for_updates().await?;
+
+    Ok(UpdateInfo {
+        available: info.available,
+        current_version: info.current_version,
+        latest_version: info.latest_version,
+        release_name: info.release.as_ref().map(|r| r.name.clone()),
+        changelog: info.changelog,
+        download_url: info.download_url,
+        published_at: info.release.as_ref().map(|r| r.published_at.clone()),
+    })
+}
+
+#[tauri::command]
+pub async fn download_update(download_url: String, updater: State<'_, UpdaterState>) -> Result<String> {
+    let updater = updater.0.lock().await;
+    let cache_dir = crate::core::config::AppConfig::cache_dir()?;
+    let dest = cache_dir.join("update").join("update_installer");
+
+    std::fs::create_dir_all(dest.parent().unwrap())?;
+
+    let path = updater.download_update(&download_url, &dest).await?;
+    Ok(path.display().to_string())
+}
+
+#[tauri::command]
+pub async fn install_update(path: String, updater: State<'_, UpdaterState>) -> Result<()> {
+    let updater = updater.0.lock().await;
+    updater.install_update(std::path::Path::new(&path)).await
+}
+
+#[tauri::command]
+pub async fn get_settings(settings: State<'_, SettingsState>) -> Result<SettingsExport> {
+    let settings = settings.0.lock().await;
+    let config = settings.get_config().await;
+
+    Ok(SettingsExport {
+        launcher: LauncherConfig {
+            roblox_path: config.launcher.roblox_path.map(|p| p.display().to_string()),
+            auto_detect: config.launcher.auto_detect,
+            launch_args: config.launcher.launch_args,
+            kill_existing: config.launcher.kill_existing,
+            wait_for_exit: config.launcher.wait_for_exit,
+            custom_client: config.launcher.custom_client.map(|p| p.display().to_string()),
+        },
+        updater: UpdaterConfig {
+            enabled: config.updater.enabled,
+            check_interval_hours: config.updater.check_interval_hours,
+            auto_download: config.updater.auto_download,
+            auto_install: config.updater.auto_install,
+            channel: config.updater.channel,
+            github_repo: config.updater.github_repo,
+        },
+        ui: UiConfig {
+            theme: config.ui.theme,
+            accent_color: config.ui.accent_color,
+            animations_enabled: config.ui.animations_enabled,
+            reduced_motion: config.ui.reduced_motion,
+            compact_mode: config.ui.compact_mode,
+            language: config.ui.language,
+            start_minimized: config.ui.start_minimized,
+            minimize_to_tray: config.ui.minimize_to_tray,
+        },
+        advanced: AdvancedConfig {
+            log_level: config.advanced.log_level,
+            debug_mode: config.advanced.debug_mode,
+            telemetry_enabled: config.advanced.telemetry_enabled,
+            hardware_acceleration: config.advanced.hardware_acceleration,
+            custom_css: config.advanced.custom_css,
+            experimental_features: config.advanced.experimental_features,
+        },
+    })
+}
+
+#[tauri::command]
+pub async fn update_launcher_settings(config: LauncherConfig, settings: State<'_, SettingsState>) -> Result<()> {
+    let settings = settings.0.lock().await;
+    settings.update_launcher_settings(crate::core::config::LauncherSettings {
+        roblox_path: config.roblox_path.map(std::path::PathBuf::from),
+        auto_detect: config.auto_detect,
+        launch_args: config.launch_args,
+        kill_existing: config.kill_existing,
+        wait_for_exit: config.wait_for_exit,
+        custom_client: config.custom_client.map(std::path::PathBuf::from),
+    }).await
+}
+
+#[tauri::command]
+pub async fn update_updater_settings(config: UpdaterConfig, settings: State<'_, SettingsState>) -> Result<()> {
+    let settings = settings.0.lock().await;
+    settings.update_updater_settings(crate::core::config::UpdaterSettings {
+        enabled: config.enabled,
+        check_interval_hours: config.check_interval_hours,
+        auto_download: config.auto_download,
+        auto_install: config.auto_install,
+        channel: config.channel,
+        github_repo: config.github_repo,
+    }).await
+}
+
+#[tauri::command]
+pub async fn update_ui_settings(config: UiConfig, settings: State<'_, SettingsState>) -> Result<()> {
+    let settings = settings.0.lock().await;
+    settings.update_ui_settings(crate::core::config::UiSettings {
+        theme: config.theme,
+        accent_color: config.accent_color,
+        animations_enabled: config.animations_enabled,
+        reduced_motion: config.reduced_motion,
+        compact_mode: config.compact_mode,
+        language: config.language,
+        start_minimized: config.start_minimized,
+        minimize_to_tray: config.minimize_to_tray,
+    }).await
+}
+
+#[tauri::command]
+pub async fn update_advanced_settings(config: AdvancedConfig, settings: State<'_, SettingsState>) -> Result<()> {
+    let settings = settings.0.lock().await;
+    settings.update_advanced_settings(crate::core::config::AdvancedSettings {
+        log_level: config.log_level,
+        debug_mode: config.debug_mode,
+        telemetry_enabled: config.telemetry_enabled,
+        hardware_acceleration: config.hardware_acceleration,
+        custom_css: config.custom_css,
+        experimental_features: config.experimental_features,
+    }).await
+}
+
+#[tauri::command]
+pub async fn reset_settings(settings: State<'_, SettingsState>) -> Result<()> {
+    let settings = settings.0.lock().await;
+    settings.reset_to_defaults().await
+}
+
+#[tauri::command]
+pub async fn export_settings(settings: State<'_, SettingsState>) -> Result<String> {
+    let settings = settings.0.lock().await;
+    settings.export_settings().await
+}
+
+#[tauri::command]
+pub async fn import_settings(json: String, settings: State<'_, SettingsState>) -> Result<()> {
+    let settings = settings.0.lock().await;
+    settings.import_settings(&json).await
+}
+
+#[tauri::command]
+pub async fn open_external(url: String) -> Result<()> {
+    open_url(url, None::<&str>)
+        .map_err(|e| AppError::Internal(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn show_in_folder(path: String) -> Result<()> {
+    reveal_item_in_dir(std::path::Path::new(&path))
+        .map_err(|e| AppError::Internal(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn get_system_info() -> Result<serde_json::Value> {
+    let mut sys = sysinfo::System::new_all();
+    sys.refresh_all();
+
+    Ok(serde_json::json!({
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "total_memory": sys.total_memory(),
+        "used_memory": sys.used_memory(),
+        "available_memory": sys.available_memory(),
+        "cpu_count": sys.cpus().len(),
+        "cpu_brand": sys.cpus().first().map(|c| c.brand()).unwrap_or("Unknown"),
+    }))
+}

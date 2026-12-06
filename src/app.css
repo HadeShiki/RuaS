@@ -1,0 +1,171 @@
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: ruas, ruasLight;
+}
+
+@theme {
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+  
+  --color-brand-50: #eef6ff;
+  --color-brand-100: #d9ecff;
+  --color-brand-200: #bcd9ff;
+  --color-brand-300: #8abfff;
+  --color-brand-400: #539dff;
+  --color-brand-500: #2a7fff;
+  --color-brand-600: #1a63cc;
+  --color-brand-700: #154aa3;
+  --color-brand-800: #143c7e;
+  --color-brand-900: #153363;
+  --color-brand-950: #0d1d39;
+
+  --color-surface-0: #080c12;
+  --color-surface-1: #0e141c;
+  --color-surface-2: #151d2a;
+  --color-surface-3: #1d2736;
+  --color-surface-4: #253143;
+  --color-surface-border: #2a3648;
+  --color-surface-border-strong: #3a485c;
+
+  --color-accent-green: #00d47e;
+  --color-accent-amber: #ffb800;
+  --color-accent-red: #ff4757;
+  --color-accent-purple: #a855f7;
+  --color-accent-cyan: #06b6d4;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-base-100 text-base-content min-h-screen min-h-dvh;
+  }
+
+  * {
+    @apply border-surface-border;
+  }
+
+  ::selection {
+    @apply bg-primary text-primary-content;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-base-100;
+  }
+}
+
+@layer components {
+  .btn-ripple {
+    @apply relative overflow-hidden;
+  }
+
+  .btn-ripple::after {
+    @apply content-[''] absolute top-1/2 left-1/2 w-2 h-2 bg-current rounded-full
+           -translate-x-1/2 -translate-y-1/2 scale-0 opacity-0 pointer-events-none;
+  }
+
+  .btn-ripple:active::after {
+    @apply animate-ripple;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden bg-surface-2;
+    background: linear-gradient(
+      90deg,
+      var(--color-surface-2) 25%,
+      var(--color-surface-3) 50%,
+      var(--color-surface-2) 75%
+    );
+    background-size: 200% 100%;
+    @apply animate-shimmer;
+  }
+
+  .card-interactive {
+    @apply transition-all duration-180 cursor-pointer;
+  }
+
+  .card-interactive:hover {
+    @apply border-primary shadow-lg shadow-primary/10;
+  }
+
+  .hover-lift {
+    @apply transition-transform duration-100 hover:-translate-y-0.5 hover:shadow-lg;
+  }
+
+  .hover-scale {
+    @apply transition-transform duration-100 hover:scale-[1.02] active:scale-[0.98];
+  }
+
+  .press-scale {
+    @apply active:scale-[0.96] transition-transform duration-0;
+  }
+
+  .glass {
+    @apply bg-base-100/80 backdrop-blur-lg border border-base-300/50;
+  }
+
+  .text-gradient {
+    @apply bg-gradient-to-r from-primary via-accent to-purple-500 bg-clip-text text-transparent;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-surface-3) var(--color-surface-1);
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    @apply w-2 h-2;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    @apply bg-base-100;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    @apply bg-base-300 rounded-full border-2 border-base-100;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    @apply bg-base-400;
+  }
+}
+
+@layer utilities {
+  .animate-in {
+    animation: fadeIn 180ms ease-out forwards;
+  }
+
+  .animate-out {
+    animation: fadeOut 100ms ease-in forwards;
+  }
+
+  .stagger-1 { animation-delay: 100ms; }
+  .stagger-2 { animation-delay: 200ms; }
+  .stagger-3 { animation-delay: 300ms; }
+  .stagger-4 { animation-delay: 400ms; }
+  .stagger-5 { animation-delay: 500ms; }
+  .stagger-6 { animation-delay: 600ms; }
+  .stagger-7 { animation-delay: 700ms; }
+  .stagger-8 { animation-delay: 800ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-contrast: high) {
+  :root {
+    --color-surface-border: currentColor;
+    --color-surface-border-strong: currentColor;
+  }
+}
