@@ -74,8 +74,8 @@ RuaS/
 
 ```bash
 # Clone the repository
-git clone https://github.com/lunar/ruas.git
-cd ruas
+git clone https://github.com/HadeShiki/RuaS.git
+cd RuaS
 
 # Install frontend dependencies
 bun install
@@ -287,4 +287,4 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 ---
 
-**Made with ❤️ by [Lunar](https://github.com/lunar)**
+**Made with ❤️ by [Hoshi](https://github.com/HadeShiki)**
