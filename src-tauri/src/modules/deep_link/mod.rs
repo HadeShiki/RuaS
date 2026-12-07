@@ -3,7 +3,7 @@ use crate::core::events::{emit_event, LauncherEvent};
 use crate::modules::launcher::Launcher;
 use std::sync::Arc;
 use tokio::sync::Mutex;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use tracing::{info, warn};
 
 pub struct DeepLinkHandler {
@@ -60,14 +60,9 @@ impl DeepLinkHandler {
         info!("Protocol handlers unregistered");
         Ok(())
     }
-}
 
-pub fn setup_deep_link(app_handle: &AppHandle, launcher: Arc<Mutex<Launcher>>) -> Result<()> {
-    let mut handler = DeepLinkHandler::new(launcher);
-    handler.set_app_handle(app_handle.clone());
-    handler.register_protocol()?;
-
-    app_handle.manage(handler);
-
-    Ok(())
+    /// true เมื่อ Windows ส่งลิงก์ roblox-player:// มาที่ RuaS (ไม่ใช่ RobloxClient)
+    pub fn is_registered(&self) -> bool {
+        crate::modules::launcher::is_protocol_registered("roblox-player")
+    }
 }

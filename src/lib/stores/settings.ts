@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: SettingsExport = {
     killExisting: false,
     waitForExit: false,
     customClient: undefined,
+    multiInstance: false,
   },
   updater: {
     enabled: true,

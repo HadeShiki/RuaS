@@ -1,12 +1,13 @@
 use crate::core::{AppError, Result};
 use crate::modules::launcher::Launcher;
-use crate::modules::DeepLinkHandler;
+use crate::modules::{DeepLinkHandler, tweaks};
 use crate::modules::launcher::args::LaunchConfig;
 use crate::modules::updater::Updater;
 use crate::modules::settings::SettingsManager;
 use crate::ipc::*;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::{open_url, reveal_item_in_dir};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tracing::{info, warn};
@@ -156,6 +157,7 @@ pub async fn get_settings(settings: State<'_, SettingsState>) -> Result<Settings
             kill_existing: config.launcher.kill_existing,
             wait_for_exit: config.launcher.wait_for_exit,
             custom_client: config.launcher.custom_client.map(|p| p.display().to_string()),
+            multi_instance: config.launcher.multi_instance,
         },
         updater: UpdaterConfig {
             enabled: config.updater.enabled,
@@ -199,6 +201,7 @@ pub async fn update_launcher_settings(
         kill_existing: config.kill_existing,
         wait_for_exit: config.wait_for_exit,
         custom_client: config.custom_client.clone().map(std::path::PathBuf::from),
+        multi_instance: config.multi_instance,
     };
 
     settings
@@ -278,6 +281,77 @@ pub async fn set_protocol_handler(enabled: bool, handler: State<'_, DeepLinkHand
     } else {
         handler.unregister_protocol()
     }
+}
+
+#[tauri::command]
+pub async fn is_protocol_handler_registered(handler: State<'_, DeepLinkHandler>) -> Result<bool> {
+    Ok(handler.is_registered())
+}
+
+#[tauri::command]
+pub async fn get_fastflags(launcher: State<'_, LauncherState>) -> Result<tweaks::FastFlagsState> {
+    let path = launcher.0.lock().await.get_roblox_path().await;
+    tweaks::read_fastflags(path.as_deref())
+}
+
+#[tauri::command]
+pub async fn save_fastflags(
+    values: BTreeMap<String, String>,
+    launcher: State<'_, LauncherState>,
+) -> Result<tweaks::FastFlagsState> {
+    let path = launcher.0.lock().await.get_roblox_path().await.ok_or_else(|| {
+        AppError::RobloxNotFound("Roblox is not installed, so there is no client to configure".to_string())
+    })?;
+
+    tweaks::write_fastflags(&path, &values)?;
+    tweaks::read_fastflags(Some(&path))
+}
+
+#[tauri::command]
+pub async fn set_fps_cap(
+    limit: Option<u32>,
+    launcher: State<'_, LauncherState>,
+) -> Result<tweaks::FastFlagsState> {
+    let path = launcher.0.lock().await.get_roblox_path().await.ok_or_else(|| {
+        AppError::RobloxNotFound("Roblox is not installed, so there is no client to configure".to_string())
+    })?;
+
+    tweaks::set_fps_cap(&path, limit)
+}
+
+#[tauri::command]
+pub async fn get_mods(launcher: State<'_, LauncherState>) -> Result<tweaks::ModsState> {
+    let path = launcher.0.lock().await.get_roblox_path().await;
+    tweaks::list_mods(path.as_deref())
+}
+
+#[tauri::command]
+pub async fn apply_mods(launcher: State<'_, LauncherState>) -> Result<usize> {
+    let path = launcher.0.lock().await.get_roblox_path().await.ok_or_else(|| {
+        AppError::RobloxNotFound("Roblox is not installed, so there is no content folder".to_string())
+    })?;
+
+    tweaks::install_mods(&path)
+}
+
+#[tauri::command]
+pub async fn set_multi_instance(
+    enabled: bool,
+    settings: State<'_, SettingsState>,
+    launcher: State<'_, LauncherState>,
+) -> Result<()> {
+    let current = settings.0.lock().await.get_launcher_settings().await;
+    let mut updated = current;
+    updated.multi_instance = enabled;
+
+    settings.0.lock().await.update_launcher_settings(updated.clone()).await?;
+    launcher.0.lock().await.update_settings(updated).await?;
+
+    if enabled && !tweaks::enable_multi_instance() {
+        warn!("Multi-instance guard could not be acquired");
+    }
+
+    Ok(())
 }
 
 #[tauri::command]

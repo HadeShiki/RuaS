@@ -48,6 +48,24 @@ export interface LauncherConfig {
   killExisting: boolean;
   waitForExit: boolean;
   customClient?: string;
+  multiInstance: boolean;
+}
+
+export interface FastFlagsState {
+  path: string | null;
+  values: Record<string, string>;
+  backupPath: string | null;
+}
+
+export interface ModFileInfo {
+  name: string;
+  size: number;
+}
+
+export interface ModsState {
+  modsDir: string;
+  contentDir: string | null;
+  files: ModFileInfo[];
 }
 
 export interface GameServer {

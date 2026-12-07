@@ -13,7 +13,8 @@ use crate::commands::{
     get_settings, update_launcher_settings, update_updater_settings,
     update_ui_settings, update_advanced_settings, reset_settings,
     export_settings, import_settings, open_external, show_in_folder, set_protocol_handler,
-    get_system_info,
+    is_protocol_handler_registered, get_system_info,
+    get_fastflags, save_fastflags, set_fps_cap, get_mods, apply_mods, set_multi_instance,
 };
 use tauri::{Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -54,6 +55,11 @@ pub fn run() {
                 }
                 settings.get_config().await
             });
+
+            // multi-instance ต้องจับ singleton guard ก่อน client ตัวแรกจะเริ่ม
+            if config.launcher.multi_instance {
+                crate::modules::tweaks::enable_multi_instance();
+            }
 
             let launcher = Arc::new(Mutex::new(Launcher::new(config.launcher.clone())));
             let updater = Arc::new(Mutex::new(Updater::new(
@@ -135,6 +141,13 @@ pub fn run() {
             open_external,
             show_in_folder,
             set_protocol_handler,
+            is_protocol_handler_registered,
+            get_fastflags,
+            save_fastflags,
+            set_fps_cap,
+            get_mods,
+            apply_mods,
+            set_multi_instance,
             get_system_info,
         ])
         .run(tauri::generate_context!())

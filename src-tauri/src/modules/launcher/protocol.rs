@@ -174,6 +174,35 @@ Categories=Game;
     Ok(())
 }
 
+pub fn is_protocol_registered(scheme: &str) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use winreg::RegKey;
+
+        let hkcu = RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
+        let Ok(command) = hkcu.open_subkey(format!(
+            "Software\\Classes\\{}\\shell\\open\\command",
+            scheme
+        )) else {
+            return false;
+        };
+        let Ok(value) = command.get_value::<String, _>("") else {
+            return false;
+        };
+
+        // ถ้าคำสั่งชี้ไปที่โปรแกรมอื่น (เช่น RobloxClient) แปลว่าเรายังไม่ได้เป็นเจ้าของ scheme นี้
+        std::env::current_exe()
+            .map(|exe| value.to_lowercase().contains(&exe.display().to_string().to_lowercase()))
+            .unwrap_or(false)
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = scheme;
+        false
+    }
+}
+
 pub fn unregister_protocol(scheme: &str) -> Result<()> {
     #[cfg(target_os = "windows")]
     {

@@ -8,6 +8,8 @@ import type {
   UpdateInfo, 
   SettingsExport,
   LauncherConfig,
+  FastFlagsState,
+  ModsState,
   UpdaterConfig,
   UiConfig,
   AdvancedConfig,
@@ -39,6 +41,16 @@ export async function launchFromUrl(url: string): Promise<LaunchResponse> {
   return invoke<LaunchResponse>('launch_from_url', { url });
 }
 
+// Windows: make RuaS the handler for roblox:// and roblox-player:// links
+// Returns null when the current handler cannot be read (e.g. outside the desktop app).
+export async function isProtocolHandlerRegistered(): Promise<boolean> {
+  return invoke<boolean>('is_protocol_handler_registered');
+}
+
+export async function setProtocolHandler(enabled: boolean): Promise<void> {
+  return invoke('set_protocol_handler', { enabled });
+}
+
 export async function getActiveProcesses(): Promise<RobloxProcessInfo[]> {
   return invoke<RobloxProcessInfo[]>('get_active_processes');
 }
@@ -49,6 +61,31 @@ export async function killProcess(pid: number): Promise<boolean> {
 
 export async function killAllProcesses(): Promise<number> {
   return invoke<number>('kill_all_processes');
+}
+
+// Tweaks - FastFlags, mods, multi-instance
+export async function getFastFlags(): Promise<FastFlagsState> {
+  return invoke<FastFlagsState>('get_fastflags');
+}
+
+export async function saveFastFlags(values: Record<string, string>): Promise<FastFlagsState> {
+  return invoke<FastFlagsState>('save_fastflags', { values });
+}
+
+export async function setFpsCap(limit: number | null): Promise<FastFlagsState> {
+  return invoke<FastFlagsState>('set_fps_cap', { limit });
+}
+
+export async function getMods(): Promise<ModsState> {
+  return invoke<ModsState>('get_mods');
+}
+
+export async function applyMods(): Promise<number> {
+  return invoke<number>('apply_mods');
+}
+
+export async function setMultiInstance(enabled: boolean): Promise<void> {
+  return invoke('set_multi_instance', { enabled });
 }
 
 // Updater

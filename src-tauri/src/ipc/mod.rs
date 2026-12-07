@@ -10,6 +10,8 @@ pub struct LauncherConfig {
     pub kill_existing: bool,
     pub wait_for_exit: bool,
     pub custom_client: Option<String>,
+    #[serde(default)]
+    pub multi_instance: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

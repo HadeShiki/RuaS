@@ -3,6 +3,7 @@
   import { launcherSettings, updaterSettings, uiSettings } from '$lib/stores/settings';
   import { launcherStore, robloxPath } from '$lib/stores/launcher';
   import { notifications } from '$lib/stores/notifications';
+  import { isProtocolHandlerRegistered, setProtocolHandler } from '$lib/api';
   import SettingsSection from '$lib/components/settings/SettingsSection.svelte';
   import SettingsToggle from '$lib/components/settings/SettingsToggle.svelte';
   import SettingsSelect from '$lib/components/settings/SettingsSelect.svelte';
@@ -15,6 +16,9 @@
 
   let detectingRoblox = $state(false);
   let launchArgsText = $state('');
+  let isDesktop = $state(false);
+  let protocolRegistered = $state(false);
+  let protocolUpdating = $state(false);
 
   $effect(() => {
     launchArgsText = $launcherSettings.launchArgs.join(' ');
@@ -47,7 +51,47 @@
     });
   }
 
+  async function refreshProtocolHandler() {
+    try {
+      protocolRegistered = await isProtocolHandlerRegistered();
+    } catch {
+      protocolRegistered = false;
+    }
+  }
+
+  async function handleProtocolToggle(enabled: boolean) {
+    protocolUpdating = true;
+    try {
+      await setProtocolHandler(enabled);
+      await refreshProtocolHandler();
+
+      if (protocolRegistered === enabled) {
+        notifications.success(
+          enabled ? 'RuaS Handles Roblox Links' : 'RuaS Stopped Handling Links',
+          enabled
+            ? 'Game links from your browser now open through RuaS.'
+            : 'Roblox registers its own handler again the next time it updates.'
+        );
+      } else {
+        notifications.warning(
+          'Link Handler Unchanged',
+          'Another app still owns roblox-player:// on this PC.'
+        );
+      }
+    } catch (err) {
+      notifications.error(
+        'Could Not Update Link Handler',
+        err instanceof Error ? err.message : String(err)
+      );
+      await refreshProtocolHandler();
+    } finally {
+      protocolUpdating = false;
+    }
+  }
+
   onMount(() => {
+    isDesktop = '__TAURI_INTERNALS__' in window;
+    if (isDesktop) void refreshProtocolHandler();
     if (!$robloxPath) void launcherStore.detectRoblox();
   });
 </script>
@@ -136,6 +180,35 @@
       />
     </div>
   </SettingsSection>
+
+  {#if isDesktop}
+    <SettingsSection
+      title="Browser Links"
+      icon="globe"
+      description="Open Roblox game links from your browser through RuaS"
+    >
+      <div class="space-y-4">
+        <SettingsToggle
+          label="Handle roblox:// links"
+          description="Registers RuaS for roblox:// and roblox-player:// links, so Play buttons on roblox.com launch through RuaS. Roblox reclaims the handler on its next update."
+          checked={protocolRegistered}
+          disabled={protocolUpdating}
+          onChange={handleProtocolToggle}
+        />
+
+        {#if protocolRegistered}
+          <Card padding="sm" class="bg-success/5 border-success/20">
+            <div class="flex items-center gap-3">
+              <Badge variant="success" dot>Active</Badge>
+              <span class="text-sm text-base-content/70">
+                roblox.com Play buttons now open through RuaS
+              </span>
+            </div>
+          </Card>
+        {/if}
+      </div>
+    </SettingsSection>
+  {/if}
 
   <SettingsSection title="Launch Arguments" icon="terminal" description="Extra arguments passed to Roblox on launch">
     <div class="space-y-2">

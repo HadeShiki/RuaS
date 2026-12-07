@@ -62,7 +62,11 @@
     });
 
     if (response.success) {
-      notifications.success('Game Launched', `Joining place ${placeId}...`);
+      if (response.pid == null) {
+        notifications.success('Opening Roblox', 'Game link handed off to the Roblox client');
+      } else {
+        notifications.success('Game Launched', `Joining place ${placeId}...`);
+      }
       quickLaunchPlaceId = '';
     } else {
       notifications.error('Launch Failed', response.error ?? 'Unknown error');

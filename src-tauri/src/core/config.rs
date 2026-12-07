@@ -31,6 +31,9 @@ pub struct LauncherSettings {
     pub kill_existing: bool,
     pub wait_for_exit: bool,
     pub custom_client: Option<PathBuf>,
+    /// เปิด Roblox ได้หลายอินสแตนซ์พร้อมกัน (Bloxstrap-style)
+    #[serde(default)]
+    pub multi_instance: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -108,6 +111,7 @@ impl Default for AppConfig {
                 kill_existing: false,
                 wait_for_exit: false,
                 custom_client: None,
+                multi_instance: false,
             },
             updater: UpdaterSettings {
                 enabled: true,

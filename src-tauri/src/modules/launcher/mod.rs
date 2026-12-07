@@ -6,7 +6,7 @@ mod protocol;
 mod process;
 pub mod args;
 
-pub use protocol::{register_protocol, unregister_protocol};
+pub use protocol::{is_protocol_registered, register_protocol, unregister_protocol};
 
 use crate::modules::launcher::{
     detector::RobloxDetector,
@@ -127,6 +127,8 @@ impl Launcher {
             self.process_manager.kill_all().await.ok();
         }
 
+        self.prepare_client().await;
+
         if tauri_plugin_opener::open_url(&uri, None::<&str>).is_err() {
             let fallback = format!(
                 "https://www.roblox.com/games/start?placeId={}",
@@ -176,6 +178,8 @@ impl Launcher {
         if kill_existing {
             self.process_manager.kill_all().await.ok();
         }
+
+        self.prepare_client().await;
 
         let working_directory = roblox_path.parent().map(|p| p.to_path_buf());
 
@@ -231,6 +235,24 @@ impl Launcher {
 
         let config = LaunchConfig::from_params(params);
         self.hand_off(config).await
+    }
+
+    /// ตั้งค่า client ก่อนเปิดเกม: multi-instance guard + คัดลอก mods ลง content/
+    async fn prepare_client(&self) {
+        let multi_instance = self.settings.lock().await.multi_instance;
+
+        if multi_instance && !crate::modules::tweaks::enable_multi_instance() {
+            warn!("Multi-instance is enabled but another Roblox client already holds the lock");
+        }
+
+        let path = self.roblox_path.lock().await.clone();
+        if let Some(path) = path {
+            match crate::modules::tweaks::install_mods(&path) {
+                Ok(0) => {}
+                Ok(count) => info!("Applied {} mod file(s) to Roblox", count),
+                Err(e) => warn!("Could not apply mods: {}", e),
+            }
+        }
     }
 
     pub async fn get_active_processes(&self) -> Vec<crate::modules::launcher::process::RobloxProcess> {

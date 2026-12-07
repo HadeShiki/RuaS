@@ -11,6 +11,7 @@
   const sections: SidebarSection[] = [
     { id: 'general', label: 'General', icon: 'home' },
     { id: 'appearance', label: 'Appearance', icon: 'palette' },
+    { id: 'tweaks', label: 'Tweaks', icon: 'zap' },
     { id: 'advanced', label: 'Advanced', icon: 'settings' },
     { id: 'about', label: 'About', icon: 'info' },
   ];

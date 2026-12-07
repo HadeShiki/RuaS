@@ -53,8 +53,6 @@ yarn-error.log*
 /.nyc_output
 
 # Misc
-!IMPLEMENTATION_PLAN.md
-!README.md
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
