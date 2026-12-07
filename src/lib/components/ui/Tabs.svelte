@@ -1,54 +1,52 @@
 <!-- Tabs Component -->
 <script lang="ts">
-  import type { TabsProps, Tab } from '$lib/types';
-  import { spring } from 'svelte/motion';
-  
+  import type { TabsProps } from '$lib/types';
+  import Icon from './Icon.svelte';
+  import Badge from './Badge.svelte';
+
   let {
     tabs = [],
-    activeTab,
+    activeTab = '',
     onChange,
     variant = 'line',
     class: className,
     id,
     'data-testid': testId,
-  } = $props();
+  }: TabsProps = $props();
 
-  const variantClasses = {
+  const containerClasses: Record<NonNullable<TabsProps['variant']>, string> = {
     line: 'border-b border-base-300',
     enclosed: 'bg-base-200 rounded-lg p-1',
     soft: 'bg-transparent',
   };
 
-  const tabVariantClasses = {
-    line: 'border-b-2 -mb-px {active ? "border-primary text-primary" : "border-transparent text-base-content/50 hover:text-base-content hover:border-base-300"}',
-    enclosed: '{active ? "bg-base-100 text-primary shadow-sm" : "text-base-content/50 hover:text-base-content hover:bg-base-300/50"} rounded-md',
-    soft: '{active ? "bg-primary/10 text-primary" : "text-base-content/50 hover:text-base-content hover:bg-base-200/50"} rounded-lg',
-  };
+  function tabClasses(tabId: string, disabled?: boolean): string {
+    const active = tabId === activeTab;
 
-  let indicatorStyle = '';
-  
-  $: {
-    if (variant === 'line') {
-      const activeIndex = tabs.findIndex(t => t.id === activeTab);
-      if (activeIndex >= 0) {
-        // This would need DOM measurement in a real implementation
-      }
+    if (variant === 'enclosed') {
+      return `rounded-md ${active ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content hover:bg-base-300/50'}`;
     }
+
+    if (variant === 'soft') {
+      return `rounded-lg ${active ? 'bg-primary/10 text-primary' : 'text-base-content/60 hover:text-base-content hover:bg-base-200/60'}`;
+    }
+
+    return `border-b-2 -mb-px ${active ? 'border-primary text-primary' : 'border-transparent text-base-content/60 hover:text-base-content hover:border-base-300'}`;
   }
 </script>
 
-<div class="tabs {variantClasses[variant]} {className ?? ''}" {id} data-testid={testId} role="tablist">
-  <div class="flex gap-1 {variant === 'enclosed' ? 'p-1' : ''} overflow-x-auto">
+<div class="tabs {containerClasses[variant]} {className ?? ''}" {id} data-testid={testId} role="tablist">
+  <div class="flex gap-1 overflow-x-auto">
     {#each tabs as tab (tab.id)}
       <button
         type="button"
         role="tab"
         aria-selected={tab.id === activeTab}
-        aria-controls={`${tab.id}-panel`}
-        id={`${tab.id}-trigger`}
-        class="flex items-center gap-2 px-4 py-2.5 font-medium text-sm whitespace-nowrap transition-all duration-180 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-base-100 {tab.disabled ? 'opacity-50 cursor-not-allowed' : ''} {tabVariantClasses[variant].replace('{active}', (tab.id === activeTab).toString())}"
+        class="flex items-center gap-2 px-4 py-2.5 font-medium text-sm whitespace-nowrap transition-colors {tabClasses(tab.id)} {tab.disabled ? 'opacity-50 cursor-not-allowed' : ''}"
         disabled={tab.disabled}
-        onclick={() => { if (!tab.disabled) onChange?.(tab.id); }}
+        onclick={() => {
+          if (!tab.disabled) onChange?.(tab.id);
+        }}
       >
         {#if tab.icon}
           <Icon name={tab.icon} class="w-4 h-4 flex-shrink-0" />
@@ -61,17 +59,3 @@
     {/each}
   </div>
 </div>
-
-{#each tabs as tab (tab.id)}
-  <div
-    id={`${tab.id}-panel`}
-    role="tabpanel"
-    aria-labelledby={`${tab.id}-trigger`}
-    hidden={tab.id !== activeTab}
-    class="animate-fade-in"
-  >
-    {#if tab.id === activeTab}
-      <slot name={tab.id} />
-    {/if}
-  </div>
-{/each}

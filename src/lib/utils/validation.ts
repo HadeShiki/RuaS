@@ -92,7 +92,7 @@ export function validateUiConfig(config: Partial<UiConfig>): ValidationResult {
   
   if (config.accentColor !== undefined) {
     if (!/^#[0-9a-fA-F]{6}$/.test(config.accentColor)) {
-      errors.accentColor = 'Accent color must be a valid hex color (e.g., #2a7fff)';
+      errors.accentColor = 'Accent color must be a valid hex color (e.g., #38bdf8)';
     }
   }
   

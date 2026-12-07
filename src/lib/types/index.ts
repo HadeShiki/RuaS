@@ -1,5 +1,7 @@
 /* RuaS Frontend Type Definitions */
 
+import type { Snippet } from 'svelte';
+
 // ===========================================
 // CORE TYPES
 // ===========================================
@@ -48,6 +50,17 @@ export interface LauncherConfig {
   customClient?: string;
 }
 
+export interface GameServer {
+  id?: string;
+  jobId?: string;
+  name?: string;
+  playing?: number;
+  maxPlayers?: number;
+  ping?: number;
+  fps?: number;
+  version?: string;
+}
+
 export interface GameInfo {
   placeId: number;
   name: string;
@@ -63,6 +76,8 @@ export interface GameInfo {
   genre?: string;
   isPlayable: boolean;
 }
+
+export type GameCardData = Partial<GameInfo> & Pick<GameInfo, 'placeId' | 'name'>;
 
 // ===========================================
 // UPDATER TYPES
@@ -268,6 +283,7 @@ export interface SystemEvent {
 export interface BaseComponentProps {
   class?: string;
   id?: string;
+  style?: string;
   'data-testid'?: string;
 }
 
@@ -279,16 +295,19 @@ export interface ButtonProps extends BaseComponentProps {
   fullWidth?: boolean;
   leftIcon?: string;
   rightIcon?: string;
-  onClick?: (event: MouseEvent) => void;
+  onclick?: (event: MouseEvent) => void;
   type?: 'button' | 'submit' | 'reset';
+  'aria-label'?: string;
+  children?: Snippet;
 }
 
 export interface InputProps extends BaseComponentProps {
-  type?: 'text' | 'password' | 'email' | 'number' | 'url' | 'search';
+  type?: 'text' | 'password' | 'email' | 'number' | 'url' | 'search' | 'color' | 'tel';
   placeholder?: string;
   value?: string;
   disabled?: boolean;
   required?: boolean;
+  readonly?: boolean;
   error?: boolean;
   success?: boolean;
   leftIcon?: string;
@@ -302,13 +321,16 @@ export interface InputProps extends BaseComponentProps {
 export interface CardProps extends BaseComponentProps {
   variant?: 'default' | 'interactive' | 'elevated';
   padding?: 'none' | 'sm' | 'md' | 'lg';
-  onClick?: () => void;
+  onclick?: () => void;
+  tilt?: boolean;
+  children?: Snippet;
 }
 
 export interface BadgeProps extends BaseComponentProps {
   variant?: 'primary' | 'success' | 'warning' | 'error' | 'neutral';
   size?: 'sm' | 'md' | 'lg';
   dot?: boolean;
+  children?: Snippet;
 }
 
 export interface AvatarProps extends BaseComponentProps {
@@ -334,12 +356,13 @@ export interface ToastProps extends BaseComponentProps {
 
 export interface ModalProps extends BaseComponentProps {
   isOpen: boolean;
-  onClose: () => void;
+  onClose?: () => void;
   title?: string;
   description?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
   closeOnOverlayClick?: boolean;
   closeOnEscape?: boolean;
+  children?: Snippet;
 }
 
 export interface DropdownProps extends BaseComponentProps {
@@ -388,6 +411,7 @@ export interface SidebarSection {
   label: string;
   icon: string;
   badge?: string | number;
+  disabled?: boolean;
   children?: SidebarItem[];
 }
 
@@ -421,7 +445,7 @@ export interface TableColumn<T> {
 }
 
 export interface ProgressProps extends BaseComponentProps {
-  value: number; // 0-100
+  value?: number; // 0-100
   max?: number;
   variant?: 'default' | 'success' | 'warning' | 'error';
   size?: 'sm' | 'md' | 'lg';
@@ -461,6 +485,8 @@ export interface SelectProps extends BaseComponentProps {
   error?: boolean;
   searchable?: boolean;
   clearable?: boolean;
+  labelledby?: string;
+  describedby?: string;
   onChange?: (value: string) => void;
 }
 
@@ -470,27 +496,9 @@ export interface SelectOption {
   icon?: string;
   disabled?: boolean;
   group?: string;
+  divider?: boolean;
 }
 
-export interface ToggleProps extends BaseComponentProps {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled?: boolean;
-  label?: string;
-  description?: string;
-  size?: 'sm' | 'md' | 'lg';
-}
-
-export interface SliderProps extends BaseComponentProps {
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  disabled?: boolean;
-  showValue?: boolean;
-  onChange: (value: number) => void;
-  marks?: Record<number, string>;
-}
 
 export interface KeybindProps extends BaseComponentProps {
   value?: string;
@@ -514,13 +522,13 @@ export interface UseSettingsReturn {
   config: SettingsExport | null;
   loading: boolean;
   error: Error | null;
-  updateLauncher: (config: Partial<LauncherConfig>) => Promise<void>;
-  updateUpdater: (config: Partial<UpdaterConfig>) => Promise<void>;
-  updateUi: (config: Partial<UiConfig>) => Promise<void>;
-  updateAdvanced: (config: Partial<AdvancedConfig>) => Promise<void>;
-  reset: () => Promise<void>;
-  export: () => Promise<string>;
-  import: (json: string) => Promise<void>;
+  updateLauncher: (config: Partial<LauncherConfig>) => void;
+  updateUpdater: (config: Partial<UpdaterConfig>) => void;
+  updateUi: (config: Partial<UiConfig>) => void;
+  updateAdvanced: (config: Partial<AdvancedConfig>) => void;
+  reset: () => void;
+  export: () => string;
+  import: (json: string) => boolean;
 }
 
 export interface UseLauncherReturn {

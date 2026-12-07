@@ -1,9 +1,9 @@
 // Settings Store - Manages all user settings
-import { persisted } from 'svelte-local-storage-store';
-import { derived } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
+import { browser } from '$app/environment';
 import type { SettingsExport, LauncherConfig, UpdaterConfig, UiConfig, AdvancedConfig } from '$lib/types';
 
-const DEFAULT_SETTINGS: SettingsExport = {
+export const DEFAULT_SETTINGS: SettingsExport = {
   launcher: {
     robloxPath: undefined,
     autoDetect: true,
@@ -22,7 +22,7 @@ const DEFAULT_SETTINGS: SettingsExport = {
   },
   ui: {
     theme: 'system',
-    accentColor: '#2a7fff',
+    accentColor: '#38bdf8',
     animationsEnabled: true,
     reducedMotion: false,
     compactMode: false,
@@ -40,48 +40,81 @@ const DEFAULT_SETTINGS: SettingsExport = {
   },
 };
 
-function createSettingsStore() {
-  const { subscribe, set, update } = persisted<SettingsExport>('ruas-settings', DEFAULT_SETTINGS, {
-    serializer: {
-      parse: (v) => JSON.parse(v),
-      stringify: (v) => JSON.stringify(v),
-    },
-  });
+const STORAGE_KEY = 'ruas-settings';
+const LEGACY_DEFAULT_ACCENT = '#2a7fff';
+
+function cloneDefaults(): SettingsExport {
+  return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as SettingsExport;
+}
+
+function normalizeSettings(stored: Partial<SettingsExport>): SettingsExport {
+  const ui = { ...DEFAULT_SETTINGS.ui, ...stored.ui };
+  // Older builds persisted the previous default accent; move it onto the new palette.
+  if (ui.accentColor === LEGACY_DEFAULT_ACCENT) ui.accentColor = DEFAULT_SETTINGS.ui.accentColor;
 
   return {
-    subscribe,
-    set,
-    update,
-    reset: () => set(DEFAULT_SETTINGS),
-    updateLauncher: (config: Partial<LauncherConfig>) =>
-      update(s => ({ ...s, launcher: { ...s.launcher, ...config } })),
-    updateUpdater: (config: Partial<UpdaterConfig>) =>
-      update(s => ({ ...s, updater: { ...s.updater, ...config } })),
-    updateUi: (config: Partial<UiConfig>) =>
-      update(s => ({ ...s, ui: { ...s.ui, ...config } })),
-    updateAdvanced: (config: Partial<AdvancedConfig>) =>
-      update(s => ({ ...s, advanced: { ...s.advanced, ...config } })),
-    export: () => {
-      let result: SettingsExport = DEFAULT_SETTINGS;
-      subscribe(s => { result = s; })();
-      return JSON.stringify(result, null, 2);
-    },
-    import: (json: string) => {
-      try {
-        const parsed = JSON.parse(json) as SettingsExport;
-        set(parsed);
-        return true;
-      } catch {
-        return false;
-      }
-    },
+    launcher: { ...DEFAULT_SETTINGS.launcher, ...stored.launcher },
+    updater: { ...DEFAULT_SETTINGS.updater, ...stored.updater },
+    ui,
+    advanced: { ...DEFAULT_SETTINGS.advanced, ...stored.advanced },
   };
 }
 
-export const settingsStore = createSettingsStore();
+function loadSettings(): SettingsExport {
+  if (!browser) return cloneDefaults();
 
-// Derived stores for easy access
-export const launcherSettings = derived(settingsStore, $s => $s.launcher);
-export const updaterSettings = derived(settingsStore, $s => $s.updater);
-export const uiSettings = derived(settingsStore, $s => $s.ui);
-export const advancedSettings = derived(settingsStore, $s => $s.advanced);
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? normalizeSettings(JSON.parse(raw) as Partial<SettingsExport>) : cloneDefaults();
+  } catch {
+    return cloneDefaults();
+  }
+}
+
+const store = writable<SettingsExport>(loadSettings());
+
+if (browser) {
+  store.subscribe(value => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    } catch {
+      // Storage can be unavailable or full; settings stay in memory.
+    }
+  });
+}
+
+function updateSection<K extends keyof SettingsExport>(key: K, patch: Partial<SettingsExport[K]>) {
+  store.update(current => ({ ...current, [key]: { ...current[key], ...patch } }));
+}
+
+function sectionStore<K extends keyof SettingsExport>(key: K) {
+  return {
+    subscribe: derived(store, $settings => $settings[key]).subscribe,
+    update: (patch: Partial<SettingsExport[K]>) => updateSection(key, patch),
+  };
+}
+
+export const settingsStore = {
+  subscribe: store.subscribe,
+  set: store.set,
+  update: store.update,
+  reset: () => store.set(cloneDefaults()),
+  updateLauncher: (config: Partial<LauncherConfig>) => updateSection('launcher', config),
+  updateUpdater: (config: Partial<UpdaterConfig>) => updateSection('updater', config),
+  updateUi: (config: Partial<UiConfig>) => updateSection('ui', config),
+  updateAdvanced: (config: Partial<AdvancedConfig>) => updateSection('advanced', config),
+  export: () => JSON.stringify(get(store), null, 2),
+  import: (json: string): boolean => {
+    try {
+      store.set(normalizeSettings(JSON.parse(json) as Partial<SettingsExport>));
+      return true;
+    } catch {
+      return false;
+    }
+  },
+};
+
+export const launcherSettings = sectionStore('launcher');
+export const updaterSettings = sectionStore('updater');
+export const uiSettings = sectionStore('ui');
+export const advancedSettings = sectionStore('advanced');

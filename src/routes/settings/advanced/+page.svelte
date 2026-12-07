@@ -1,84 +1,105 @@
 <!-- Advanced Settings Page -->
 <script lang="ts">
-  import { advancedSettings } from '$lib/stores/settings';
+  import { advancedSettings, settingsStore } from '$lib/stores/settings';
   import SettingsSection from '$lib/components/settings/SettingsSection.svelte';
   import SettingsToggle from '$lib/components/settings/SettingsToggle.svelte';
   import SettingsSelect from '$lib/components/settings/SettingsSelect.svelte';
   import KeybindInput from '$lib/components/settings/KeybindInput.svelte';
   import Button from '$lib/components/ui/Button.svelte';
-  import Input from '$lib/components/ui/Input.svelte';
   import Card from '$lib/components/ui/Card.svelte';
-  import Badge from '$lib/components/ui/Badge.svelte';
   import Icon from '$lib/components/ui/Icon.svelte';
   import { notifications } from '$lib/stores/notifications';
-  
-  const LOG_LEVELS = [
-    { id: 'trace', label: 'Trace - Most verbose' },
-    { id: 'debug', label: 'Debug - Detailed debugging info' },
-    { id: 'info', label: 'Info - General information' },
-    { id: 'warn', label: 'Warn - Warnings only' },
-    { id: 'error', label: 'Error - Errors only' },
-  ];
+
+  let customCssText = $state('');
+  let shortcuts = $state({ quickLaunch: 'Ctrl+Shift+L', toggleWindow: 'Ctrl+Shift+R', openSettings: 'Ctrl+,' });
+
+  $effect(() => {
+    customCssText = $advancedSettings.customCss ?? '';
+  });
+
+  function handleReset() {
+    if (!confirm('Reset all settings to defaults?')) return;
+    settingsStore.reset();
+    notifications.warning('Settings Reset', 'All settings have been restored to defaults');
+  }
+
+  function handleClearData() {
+    if (!confirm('Delete all RuaS data? This cannot be undone.')) return;
+    settingsStore.reset();
+    try {
+      localStorage.clear();
+    } catch {
+      // Storage may be unavailable.
+    }
+    notifications.error('Data Cleared', 'All local data has been removed');
+  }
 </script>
 
 <div class="space-y-8 animate-fade-in">
-  <!-- Logging -->
   <SettingsSection title="Logging" icon="file-text" description="Configure logging verbosity and output">
     <div class="space-y-4">
       <SettingsSelect
-        label="Log Level"
-        description="Set the minimum log level to display"
-        options={LOG_LEVELS}
+        label="Log level"
+        description="Minimum level written to the log file"
+        options={[
+          { value: 'trace', label: 'Trace - most verbose' },
+          { value: 'debug', label: 'Debug - detailed debugging info' },
+          { value: 'info', label: 'Info - general information' },
+          { value: 'warn', label: 'Warn - warnings only' },
+          { value: 'error', label: 'Error - errors only' },
+        ]}
         value={$advancedSettings.logLevel}
-        onChange={v => advancedSettings.update({ logLevel: v })}
+        onChange={value =>
+          advancedSettings.update({ logLevel: value as 'trace' | 'debug' | 'info' | 'warn' | 'error' })}
       />
 
       <SettingsToggle
         label="Debug mode"
-        description="Enable additional debug information and developer tools"
+        description="Enable additional debug information"
         checked={$advancedSettings.debugMode}
-        onChange={v => advancedSettings.update({ debugMode: v })}
+        onChange={value => advancedSettings.update({ debugMode: value })}
       />
     </div>
   </SettingsSection>
 
-  <!-- Privacy -->
-  <SettingsSection title="Privacy & Telemetry" icon="shield" description="Configure data collection and privacy settings">
+  <SettingsSection title="Privacy & Telemetry" icon="shield" description="Configure data collection">
     <div class="space-y-4">
       <SettingsToggle
         label="Enable telemetry"
-        description="Send anonymous usage statistics to help improve RuaS"
+        description="Send anonymous usage statistics"
         checked={$advancedSettings.telemetryEnabled}
-        onChange={v => advancedSettings.update({ telemetryEnabled: v })}
+        onChange={value => advancedSettings.update({ telemetryEnabled: value })}
       />
 
       <SettingsToggle
         label="Hardware acceleration"
-        description="Use GPU acceleration for better performance (requires restart)"
+        description="Use GPU acceleration (requires restart)"
         checked={$advancedSettings.hardwareAcceleration}
-        onChange={v => advancedSettings.update({ hardwareAcceleration: v })}
+        onChange={value => advancedSettings.update({ hardwareAcceleration: value })}
       />
     </div>
   </SettingsSection>
 
-  <!-- Experimental Features -->
-  <SettingsSection title="Experimental Features" icon="flask-conical" description="Enable experimental features that may be unstable">
+  <SettingsSection
+    title="Experimental Features"
+    icon="flask-conical"
+    description="Enable features that may be unstable"
+  >
     <div class="space-y-4">
       <SettingsToggle
         label="Experimental features"
-        description="Enable features that are still in development"
+        description="Enable features still in development"
         checked={$advancedSettings.experimentalFeatures}
-        onChange={v => advancedSettings.update({ experimentalFeatures: v })}
+        onChange={value => advancedSettings.update({ experimentalFeatures: value })}
       />
 
-      <Card padding="md" class="bg-warning/5 border-warning/20">
+      <Card padding="sm" class="bg-warning/5 border-warning/20">
         <div class="flex items-start gap-3">
           <Icon name="alert-triangle" class="w-5 h-5 text-warning flex-shrink-0 mt-0.5" />
           <div>
             <p class="font-medium text-base-content">Warning</p>
             <p class="text-sm text-base-content/70 mt-1">
-              Experimental features may cause instability, data loss, or unexpected behavior. 
-              Enable at your own risk. These features are not guaranteed to work correctly.
+              Experimental features can cause instability or unexpected behaviour.
             </p>
           </div>
         </div>
@@ -86,76 +107,62 @@
     </div>
   </SettingsSection>
 
-  <!-- Custom CSS -->
-  <SettingsSection title="Custom CSS" icon="code" description="Inject custom CSS to customize the appearance">
-    <div class="space-y-4">
-      <div>
-        <label class="font-medium text-base-content block mb-1">Custom CSS</label>
-        <p class="text-sm text-base-content/70">Add your own CSS to override default styles. Use browser dev tools to find selectors.</p>
-      </div>
+  <SettingsSection title="Custom CSS" icon="code" description="Inject custom CSS to restyle the interface">
+    <div class="space-y-2">
+      <label class="font-medium text-base-content block" for="custom-css">Custom CSS</label>
       <textarea
-        class="textarea textarea-bordered w-full font-mono text-sm h-48 bg-base-100"
+        id="custom-css"
+        class="textarea textarea-bordered w-full font-mono text-sm h-48"
         placeholder="/* Your custom CSS here */"
+        bind:value={customCssText}
+        oninput={() => advancedSettings.update({ customCss: customCssText })}
       ></textarea>
+      <p class="text-xs text-base-content/60">Changes apply immediately and are stored locally.</p>
     </div>
   </SettingsSection>
 
-  <!-- Keyboard Shortcuts -->
-  <SettingsSection title="Keyboard Shortcuts" icon="keyboard" description="Configure global keyboard shortcuts">
+  <SettingsSection title="Keyboard Shortcuts" icon="keyboard" description="Global shortcuts used by RuaS">
     <div class="space-y-4">
       <KeybindInput
-        label="Quick Launch"
-        description="Open quick launch dialog from anywhere"
-        value="Ctrl+Shift+L"
-        onChange={v => {}}
+        label="Quick launch"
+        description="Open the quick launch dialog from anywhere"
+        value={shortcuts.quickLaunch}
+        onChange={value => (shortcuts = { ...shortcuts, quickLaunch: value })}
       />
       <KeybindInput
-        label="Toggle Window"
-        description="Show/hide RuaS window"
-        value="Ctrl+Shift+R"
-        onChange={v => {}}
+        label="Toggle window"
+        description="Show or hide the RuaS window"
+        value={shortcuts.toggleWindow}
+        onChange={value => (shortcuts = { ...shortcuts, toggleWindow: value })}
       />
       <KeybindInput
-        label="Open Settings"
+        label="Open settings"
         description="Open settings directly"
-        value="Ctrl+,"
-        onChange={v => {}}
+        value={shortcuts.openSettings}
+        onChange={value => (shortcuts = { ...shortcuts, openSettings: value })}
       />
     </div>
   </SettingsSection>
 
-  <!-- Danger Zone -->
   <SettingsSection title="Danger Zone" icon="alert-triangle" description="Irreversible actions">
-    <div class="space-y-4">
-      <Card padding="md" class="bg-error/5 border-error/20">
-        <div class="flex items-start gap-3">
-          <Icon name="alert-triangle" class="w-5 h-5 text-error flex-shrink-0 mt-0.5" />
-          <div class="flex-1">
-            <p class="font-medium text-base-content">Reset All Settings</p>
-            <p class="text-sm text-base-content/70 mt-1">
-              This will reset all settings to their default values. This action cannot be undone.
-            </p>
-          </div>
-          <Button variant="error" size="sm" onclick={() => { if (confirm('Reset all settings to defaults?')) { notifications.warning('Settings Reset', 'All settings have been reset to defaults'); } }}>
-            Reset Settings
-          </Button>
+    <Card padding="sm" class="bg-error/5 border-error/20">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex-1">
+          <p class="font-medium text-base-content">Reset all settings</p>
+          <p class="text-sm text-base-content/70 mt-1">Restore every setting to its default value.</p>
         </div>
-      </Card>
+        <Button variant="danger" size="sm" onclick={handleReset}>Reset Settings</Button>
+      </div>
+    </Card>
 
-      <Card padding="md" class="bg-error/5 border-error/20">
-        <div class="flex items-start gap-3">
-          <Icon name="database" class="w-5 h-5 text-error flex-shrink-0 mt-0.5" />
-          <div class="flex-1">
-            <p class="font-medium text-base-content">Clear All Data</p>
-            <p class="text-sm text-base-content/70 mt-1">
-              This will delete all RuaS data including settings, cache, and logs. This action cannot be undone.
-            </p>
-          </div>
-          <Button variant="error" size="sm" onclick={() => { if (confirm('Delete all RuaS data? This cannot be undone!')) { notifications.error('Data Cleared', 'All data has been deleted'); } }}>
-            Clear Data
-          </Button>
+    <Card padding="sm" class="bg-error/5 border-error/20">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex-1">
+          <p class="font-medium text-base-content">Clear all data</p>
+          <p class="text-sm text-base-content/70 mt-1">Delete local settings and cached data.</p>
         </div>
-      </Card>
-    </div>
+        <Button variant="danger" size="sm" onclick={handleClearData}>Clear Data</Button>
+      </div>
+    </Card>
   </SettingsSection>
 </div>

@@ -21,7 +21,6 @@ const config = {
       $types: path.resolve("./src/lib/types"),
       $utils: path.resolve("./src/lib/utils"),
       $api: path.resolve("./src/lib/api"),
-      $styles: path.resolve("./src/lib/styles"),
     },
   },
 };

@@ -1,5 +1,5 @@
 // Launcher Store - Manages Roblox game launching state
-import { writable, derived, get } from 'svelte/store';
+import { writable, derived } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { LaunchRequest, LaunchResponse, RobloxProcessInfo } from '$lib/types';
@@ -12,6 +12,15 @@ interface LauncherState {
   error: string | null;
 }
 
+interface BackendEvent {
+  event: string;
+  payload: unknown;
+}
+
+function describeError(err: unknown, fallback: string): string {
+  return err instanceof Error ? err.message : typeof err === 'string' ? err : fallback;
+}
+
 function createLauncherStore() {
   const { subscribe, set, update } = writable<LauncherState>({
     isLaunching: false,
@@ -21,114 +30,92 @@ function createLauncherStore() {
     error: null,
   });
 
-  let processesListener: (() => void) | null = null;
+  let stopListening: (() => void) | null = null;
+
+  async function detectRoblox(): Promise<string | null> {
+    update(s => ({ ...s, error: null }));
+    try {
+      const path = await invoke<string | null>('detect_roblox');
+      if (path) {
+        update(s => ({ ...s, robloxPath: path }));
+      }
+      return path;
+    } catch (err) {
+      update(s => ({ ...s, error: describeError(err, 'Failed to detect Roblox') }));
+      return null;
+    }
+  }
+
+  async function getRobloxPath(): Promise<string | null> {
+    try {
+      const path = await invoke<string | null>('get_roblox_path');
+      if (path) {
+        update(s => ({ ...s, robloxPath: path }));
+      }
+      return path;
+    } catch {
+      return null;
+    }
+  }
+
+  async function setRobloxPath(path: string): Promise<void> {
+    update(s => ({ ...s, error: null }));
+    try {
+      await invoke('set_roblox_path', { path });
+      update(s => ({ ...s, robloxPath: path }));
+    } catch (err) {
+      update(s => ({ ...s, error: describeError(err, 'Failed to set Roblox path') }));
+      throw err;
+    }
+  }
+
+  async function getProcesses(): Promise<RobloxProcessInfo[]> {
+    try {
+      const processes = await invoke<RobloxProcessInfo[]>('get_active_processes');
+      update(s => ({ ...s, processes }));
+      return processes;
+    } catch {
+      return [];
+    }
+  }
+
+  async function trackLaunch(request: LaunchRequest, command: string, args: Record<string, unknown>) {
+    update(s => ({ ...s, isLaunching: true, error: null }));
+    try {
+      const response = await invoke<LaunchResponse>(command, args);
+      update(s => ({
+        ...s,
+        isLaunching: false,
+        lastLaunch: response,
+        error: response.success ? null : response.error ?? 'Launch failed',
+      }));
+      return response;
+    } catch (err) {
+      const message = describeError(err, 'Launch failed');
+      update(s => ({ ...s, isLaunching: false, error: message }));
+      return { success: false, placeId: request.placeId, error: message };
+    }
+  }
 
   return {
     subscribe,
     set,
     update,
+    detectRoblox,
+    getRobloxPath,
+    setRobloxPath,
+    getProcesses,
 
-    async detectRoblox(): Promise<string | null> {
-      update(s => ({ ...s, error: null }));
-      try {
-        const path = await invoke<string | null>('detect_roblox');
-        if (path) {
-          update(s => ({ ...s, robloxPath: path }));
-        }
-        return path;
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to detect Roblox';
-        update(s => ({ ...s, error: message }));
-        return null;
-      }
-    },
+    launchGame: (request: LaunchRequest) => trackLaunch(request, 'launch_game', { request }),
 
-    async getRobloxPath(): Promise<string | null> {
-      try {
-        const path = await invoke<string | null>('get_roblox_path');
-        if (path) {
-          update(s => ({ ...s, robloxPath: path }));
-        }
-        return path;
-      } catch {
-        return null;
-      }
-    },
-
-    async setRobloxPath(path: string): Promise<void> {
-      update(s => ({ ...s, error: null }));
-      try {
-        await invoke('set_roblox_path', { path });
-        update(s => ({ ...s, robloxPath: path }));
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to set Roblox path';
-        update(s => ({ ...s, error: message }));
-        throw err;
-      }
-    },
-
-    async launchGame(request: LaunchRequest): Promise<LaunchResponse> {
-      update(s => ({ ...s, isLaunching: true, error: null }));
-      try {
-        const response = await invoke<LaunchResponse>('launch_game', { request });
-        update(s => ({
-          ...s,
-          isLaunching: false,
-          lastLaunch: response,
-          error: response.success ? null : response.error ?? 'Launch failed',
-        }));
-        return response;
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Launch failed';
-        update(s => ({ ...s, isLaunching: false, error: message }));
-        return {
-          success: false,
-          placeId: request.placeId,
-          error: message,
-        };
-      }
-    },
-
-    async launchFromUrl(url: string): Promise<LaunchResponse> {
-      update(s => ({ ...s, isLaunching: true, error: null }));
-      try {
-        const response = await invoke<LaunchResponse>('launch_from_url', { url });
-        update(s => ({
-          ...s,
-          isLaunching: false,
-          lastLaunch: response,
-          error: response.success ? null : response.error ?? 'Launch failed',
-        }));
-        return response;
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Launch failed';
-        update(s => ({ ...s, isLaunching: false, error: message }));
-        return {
-          success: false,
-          placeId: 0,
-          error: message,
-        };
-      }
-    },
-
-    async getProcesses(): Promise<RobloxProcessInfo[]> {
-      try {
-        const processes = await invoke<RobloxProcessInfo[]>('get_active_processes');
-        update(s => ({ ...s, processes }));
-        return processes;
-      } catch {
-        return [];
-      }
-    },
+    launchFromUrl: (url: string) =>
+      trackLaunch({ placeId: 0, isPlayTogether: false, customArgs: [] }, 'launch_from_url', { url }),
 
     async killProcess(pid: number): Promise<boolean> {
       try {
         const result = await invoke<boolean>('kill_process', { pid });
         if (result) {
-          update(s => ({
-            ...s,
-            processes: s.processes.filter(p => p.pid !== pid),
-          }));
+          update(s => ({ ...s, processes: s.processes.filter(p => p.pid !== pid) }));
         }
         return result;
       } catch {
@@ -146,31 +133,27 @@ function createLauncherStore() {
       }
     },
 
-    initListeners: async () => {
-      if (processesListener) return;
-      
+    async initListeners(): Promise<void> {
+      if (stopListening) return;
+
       try {
-        processesListener = await listen<RobloxProcessInfo[]>('ruas://event', (event) => {
-          if (event.payload && typeof event.payload === 'object' && 'event' in event.payload) {
-            const payload = event.payload as { event: string; payload: unknown };
-            if (payload.event === 'LauncherEvent') {
-              const launcherEvent = payload.payload as { type: string; data: unknown };
-              if (launcherEvent.type === 'GameLaunched' || launcherEvent.type === 'GameClosed') {
-                get(launcherStore).getProcesses();
-              }
-            }
+        stopListening = await listen<BackendEvent>('ruas://event', event => {
+          const { event: name, payload } = event.payload;
+          if (name !== 'LauncherEvent') return;
+
+          const launcherEvent = payload as { type?: string };
+          if (launcherEvent.type === 'GameLaunched' || launcherEvent.type === 'GameClosed') {
+            void getProcesses();
           }
         });
       } catch {
-        // Ignore listener errors
+        // The event bridge is unavailable outside the desktop app.
       }
     },
 
-    cleanup: () => {
-      if (processesListener) {
-        processesListener();
-        processesListener = null;
-      }
+    cleanup(): void {
+      stopListening?.();
+      stopListening = null;
     },
 
     clearError: () => update(s => ({ ...s, error: null })),

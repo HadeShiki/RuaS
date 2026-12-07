@@ -1,7 +1,7 @@
 <!-- Progress Component -->
 <script lang="ts">
   import type { ProgressProps } from '$lib/types';
-  
+
   let {
     value = 0,
     max = 100,
@@ -13,54 +13,51 @@
     class: className,
     id,
     'data-testid': testId,
-    ...restProps
-  } = $props();
+  }: ProgressProps = $props();
 
-  const percentage = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
+  const percentage = $derived(max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0);
 
-  const variantClasses = {
-    default: '',
+  const variantClasses: Record<NonNullable<ProgressProps['variant']>, string> = {
+    default: 'bg-primary',
     success: 'bg-success',
     warning: 'bg-warning',
     error: 'bg-error',
   };
 
-  const sizeClasses = {
+  const sizeClasses: Record<NonNullable<ProgressProps['size']>, string> = {
     sm: 'h-1',
     md: 'h-2',
     lg: 'h-3',
   };
 </script>
 
-<div class="w-full {className ?? ''}" {id} data-testid={testId} {...restProps}>
+<div class="w-full {className ?? ''}" {id} data-testid={testId}>
   <div class="relative w-full {sizeClasses[size]} bg-base-300 rounded-full overflow-hidden">
     {#if indeterminate}
       <div
-        class="absolute inset-0 {variantClasses[variant] || 'bg-primary'} animate-shimmer"
-        style="background: linear-gradient(90deg, var(--color-surface-2) 25%, var(--color-surface-3) 50%, var(--color-surface-2) 75%); background-size: 200% 100%;"
+        class="absolute inset-0 skeleton"
         role="progressbar"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow={percentage}
+        aria-valuemin={0}
+        aria-valuemax={100}
         aria-label={label ?? 'Loading'}
       ></div>
     {:else}
       <div
-        class="h-full {variantClasses[variant] || 'bg-primary'} rounded-full transition-all duration-300 ease-out"
+        class="h-full {variantClasses[variant]} rounded-full transition-all"
         style="width: {percentage}%"
         role="progressbar"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow={percentage}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(percentage)}
         aria-label={label ?? 'Progress'}
       ></div>
     {/if}
   </div>
-  
+
   {#if showLabel || label}
     <div class="flex justify-between mt-1 text-xs text-base-content/70">
       <span>{label ?? 'Progress'}</span>
-      <span>{indeterminate ? 'Loading...' : Math.round(percentage)}%</span>
+      <span>{indeterminate ? 'Loading...' : `${Math.round(percentage)}%`}</span>
     </div>
   {/if}
 </div>

@@ -6,13 +6,11 @@
   import Button from '$lib/components/ui/Button.svelte';
   import Icon from '$lib/components/ui/Icon.svelte';
   import { onMount } from 'svelte';
-  
-  let path: string | null = null;
-  let detecting = true;
+
+  let detecting = $state(false);
 
   onMount(() => {
-    robloxPath.subscribe(p => { path = p; })();
-    detecting = !path;
+    if (!$robloxPath) void launcherStore.detectRoblox();
   });
 
   async function handleDetect() {
@@ -22,45 +20,51 @@
   }
 
   async function handleOpenFolder() {
-    if (path) {
-      await launcherStore.getRobloxPath();
-    }
+    if (!$robloxPath) return;
+    const { revealItemInDir } = await import('@tauri-apps/plugin-opener');
+    await revealItemInDir($robloxPath);
   }
 </script>
 
-<Card padding="md" class="flex items-center justify-between gap-4">
-  <div class="flex items-center gap-3">
-    <div class="p-3 rounded-xl {path ? 'bg-success/10' : 'bg-error/10'}">
-      <Icon 
-        name={path ? 'check-circle' : 'alert-triangle'} 
-        class="w-6 h-6 {path ? 'text-success' : 'text-error'}" 
-      />
+<Card padding="md" tilt class="flex flex-col gap-3">
+  <div class="flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="p-3 rounded-xl flex-shrink-0 {$robloxPath ? 'bg-success/10' : 'bg-error/10'}">
+        <Icon
+          name={$robloxPath ? 'check-circle' : 'alert-triangle'}
+          class="w-6 h-6 {$robloxPath ? 'text-success' : 'text-error'}"
+        />
+      </div>
+      <div class="min-w-0">
+        <h3 class="font-semibold text-base-content">Roblox Status</h3>
+        <p class="text-sm text-base-content/70">
+          {$robloxPath ? 'Roblox detected and ready to launch' : 'Roblox not found'}
+        </p>
+      </div>
     </div>
-    <div>
-      <h3 class="font-semibold text-base-content">Roblox Status</h3>
-      <p class="text-sm text-base-content/70">
-        {path ? 'Roblox detected and ready to launch' : 'Roblox not found'}
-      </p>
+
+    <div class="flex items-center gap-2 flex-shrink-0">
+      {#if $robloxPath}
+        <Badge variant="success" dot>Detected</Badge>
+        <Button variant="ghost" size="sm" leftIcon="folder" onclick={handleOpenFolder}>Open</Button>
+      {:else}
+        <Badge variant="error" dot>Not Found</Badge>
+        <Button
+          variant="primary"
+          size="sm"
+          leftIcon="search"
+          loading={detecting}
+          onclick={handleDetect}
+        >
+          Detect
+        </Button>
+      {/if}
     </div>
   </div>
 
-  <div class="flex items-center gap-2">
-    {#if path}
-      <Badge variant="success" dot>Detected</Badge>
-      <Button variant="ghost" size="sm" leftIcon="folder" onclick={handleOpenFolder}>
-        Open Folder
-      </Button>
-    {:else}
-      <Badge variant="error" dot>Not Found</Badge>
-      <Button variant="primary" size="sm" leftIcon={detecting ? 'loader' : 'search'} loading={detecting} onclick={handleDetect}>
-        {detecting ? 'Detecting...' : 'Detect Roblox'}
-      </Button>
-    {/if}
-  </div>
-
-  {#if path}
-    <div class="w-full mt-3 pt-3 border-t border-base-300">
-      <p class="text-xs text-base-content/50 font-mono truncate">{path}</p>
-    </div>
+  {#if $robloxPath}
+    <p class="text-xs text-base-content/50 font-mono truncate border-t border-base-300 pt-3">
+      {$robloxPath}
+    </p>
   {/if}
 </Card>

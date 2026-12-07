@@ -222,6 +222,39 @@ export function isColorDark(hex: string): boolean {
   return luminance < 128;
 }
 
+export function mixHex(hex: string, target: string, amount: number): string {
+  const from = hexToRgb(hex);
+  const to = hexToRgb(target);
+  if (!from || !to) return hex;
+
+  const mix = (a: number, b: number) => Math.round(a + (b - a) * amount);
+  return rgbToHex(mix(from.r, to.r), mix(from.g, to.g), mix(from.b, to.b));
+}
+
+/**
+ * Turns an arbitrary accent colour into a primary that stays legible on `surface`
+ * (contrast >= 4.5:1) and picks the matching text colour for that primary.
+ * The accent's hue is preserved by only blending it towards black or white.
+ */
+export function readableAccent(accent: string, surface: string): { color: string; content: string } {
+  const surfaceIsDark = isColorDark(surface);
+  const toward = surfaceIsDark ? '#ffffff' : '#000000';
+  const base = hexToRgb(accent) ? accent : surfaceIsDark ? '#38bdf8' : '#0369a1';
+
+  let color = base;
+  if (getContrastRatio(base, surface) < 4.5) {
+    for (let amount = 0.08; amount <= 0.96; amount += 0.08) {
+      color = mixHex(base, toward, amount);
+      if (getContrastRatio(color, surface) >= 4.5) break;
+    }
+  }
+
+  const onWhite = getContrastRatio(color, '#ffffff');
+  const onDark = getContrastRatio(color, '#0a0a0a');
+
+  return { color, content: onWhite >= onDark ? '#ffffff' : '#0a0a0a' };
+}
+
 // ===========================================
 // DEBOUNCE & THROTTLE
 // ===========================================
@@ -371,7 +404,7 @@ export function omit<T extends Record<string, unknown>, K extends keyof T>(
   return result;
 }
 
-export function hasOwn<T extends Record<string, unknown>>(obj: T, key: string): key is keyof T {
+export function hasOwn(obj: object, key: PropertyKey): boolean {
   return Object.prototype.hasOwnProperty.call(obj, key);
 }
 
@@ -528,49 +561,3 @@ export const ROBLOX_GAME_URL = (placeId: number) => `${ROBLOX_BASE_URL}/games/${
 
 export const GITHUB_API_URL = 'https://api.github.com';
 export const GITHUB_RELEASES_URL = (owner: string, repo: string) => `${GITHUB_API_URL}/repos/${owner}/${repo}/releases`;
-
-export const SUPPORTED_LANGUAGES = [
-  { code: 'en', name: 'English' },
-  { code: 'es', name: 'Español' },
-  { code: 'fr', name: 'Français' },
-  { code: 'de', name: 'Deutsch' },
-  { code: 'ja', name: '日本語' },
-  { code: 'ko', name: '한국어' },
-  { code: 'zh-CN', name: '中文 (简体)' },
-  { code: 'zh-TW', name: '中文 (繁體)' },
-  { code: 'pt-BR', name: 'Português (Brasil)' },
-  { code: 'ru', name: 'Русский' },
-  { code: 'tr', name: 'Türkçe' },
-  { code: 'pl', name: 'Polski' },
-  { code: 'it', name: 'Italiano' },
-] as const;
-
-export const ACCENT_COLORS = [
-  { name: 'Blue', value: '#2a7fff' },
-  { name: 'Purple', value: '#a855f7' },
-  { name: 'Green', value: '#10b981' },
-  { name: 'Orange', value: '#f59e0b' },
-  { name: 'Red', value: '#ef4444' },
-  { name: 'Cyan', value: '#06b6d4' },
-  { name: 'Pink', value: '#ec4899' },
-] as const;
-
-export const THEMES = [
-  { id: 'system', label: 'System', icon: 'monitor' },
-  { id: 'light', label: 'Light', icon: 'sun' },
-  { id: 'dark', label: 'Dark', icon: 'moon' },
-] as const;
-
-export const UPDATE_CHANNELS = [
-  { id: 'stable', label: 'Stable', description: 'Stable releases only' },
-  { id: 'beta', label: 'Beta', description: 'Early access to new features' },
-  { id: 'nightly', label: 'Nightly', description: 'Bleeding edge builds' },
-] as const;
-
-export const LOG_LEVELS = [
-  { id: 'trace', label: 'Trace' },
-  { id: 'debug', label: 'Debug' },
-  { id: 'info', label: 'Info' },
-  { id: 'warn', label: 'Warn' },
-  { id: 'error', label: 'Error' },
-] as const;

@@ -1,109 +1,85 @@
 <!-- Keybind Input Component -->
 <script lang="ts">
-  import type { KeybindProps } from '$lib/types';
-  import Input from '$lib/components/ui/Input.svelte';
-  import { onMount } from 'svelte';
-  
-  let { value = '', onChange, disabled = false, placeholder = 'Press keys...', allowedKeys } = $props();
+  import Icon from '$lib/components/ui/Icon.svelte';
 
-  let listening = false;
-  let displayValue = value;
+  let {
+    label,
+    description,
+    value = '',
+    onChange,
+    disabled = false,
+    placeholder = 'Press keys...',
+  }: {
+    label: string;
+    description?: string;
+    value?: string;
+    onChange: (value: string) => void;
+    disabled?: boolean;
+    placeholder?: string;
+  } = $props();
 
-  function formatKeyCombo(event: KeyboardEvent): string {
+  let listening = $state(false);
+
+  function formatCombo(event: KeyboardEvent): string {
     const parts: string[] = [];
-    if (event.ctrlKey || event.metaKey) parts.push(navigator.platform.includes('Mac') ? '⌘' : 'Ctrl');
-    if (event.altKey) parts.push(navigator.platform.includes('Mac') ? '⌥' : 'Alt');
+    const isMac = navigator.platform.includes('Mac');
+
+    if (event.ctrlKey || event.metaKey) parts.push(isMac ? 'Cmd' : 'Ctrl');
+    if (event.altKey) parts.push(isMac ? 'Option' : 'Alt');
     if (event.shiftKey) parts.push('Shift');
-    
-    const key = event.key;
-    if (key.length === 1) {
-      parts.push(key.toUpperCase());
-    } else if (!['Control', 'Alt', 'Shift', 'Meta'].includes(key)) {
-      parts.push(key);
+
+    if (event.key.length === 1) {
+      parts.push(event.key.toUpperCase());
+    } else if (!['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) {
+      parts.push(event.key);
     }
-    
-    return parts.join(navigator.platform.includes('Mac') ? '' : ' + ');
+
+    return parts.join('+');
   }
 
   function handleKeyDown(event: KeyboardEvent) {
     if (!listening) return;
-    
+
     event.preventDefault();
-    
+
     if (['Escape', 'Backspace', 'Delete'].includes(event.key)) {
-      onChange?.('');
-      displayValue = '';
+      onChange('');
       listening = false;
       return;
     }
-    
-    const combo = formatKeyCombo(event);
-    
-    // Validate against allowed keys if provided
-    if (allowedKeys && allowedKeys.length > 0) {
-      const mainKey = event.key.toLowerCase();
-      const hasModifier = event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
-      if (!hasModifier && !allowedKeys.includes(mainKey)) {
-        return;
-      }
-    }
-    
-    onChange?.(combo);
-    displayValue = combo;
+
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) return;
+
+    onChange(formatCombo(event));
     listening = false;
   }
-
-  function handleFocus() {
-    listening = true;
-    displayValue = 'Press keys...';
-  }
-
-  function handleBlur() {
-    listening = false;
-    displayValue = value || placeholder;
-  }
-
-  function handleClick(event: MouseEvent) {
-    event.preventDefault();
-    event.stopPropagation();
-    listening = true;
-    displayValue = 'Press keys...';
-  }
-
-  onMount(() => {
-    displayValue = value || placeholder;
-    document.addEventListener('keydown', handleKeyDown, true);
-    document.addEventListener('click', () => {
-      if (listening) {
-        listening = false;
-        displayValue = value || placeholder;
-      }
-    });
-    
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown, true);
-    };
-  });
 </script>
 
+<svelte:window onkeydown={handleKeyDown} />
+
 <div class="space-y-1">
-  <label class="font-medium text-base-content block">{label}</label>
+  <p class="font-medium text-base-content block">{label}</p>
   {#if description}
     <p class="text-sm text-base-content/70">{description}</p>
   {/if}
-  <Input
-    type="text"
-    value={displayValue}
-    placeholder={placeholder}
+
+  <button
+    type="button"
+    class="input input-bordered w-full flex items-center justify-between gap-2 text-left {listening ? 'border-primary' : ''}"
     {disabled}
-    readonly
-    leftIcon="keyboard"
-    onfocus={handleFocus}
-    onblur={handleBlur}
-    onclick={handleClick}
-    class="cursor-pointer bg-base-200 {listening ? 'border-primary' : ''}"
-  />
+    onclick={() => (listening = true)}
+    aria-label={`${label}: ${value || placeholder}`}
+  >
+    <span class="flex items-center gap-2 {value ? 'font-mono text-base-content' : 'text-base-content/50'}">
+      <Icon name="keyboard" class="w-4 h-4 text-base-content/50" />
+      {listening ? 'Press keys...' : value || placeholder}
+    </span>
+    {#if value && !listening}
+      <Icon name="edit" class="w-4 h-4 text-base-content/40" />
+    {/if}
+  </button>
+
   {#if listening}
-    <p class="text-xs text-primary">Press key combination (Esc to clear)</p>
+    <p class="text-xs text-primary">Press a key combination (Esc to clear)</p>
   {/if}
 </div>

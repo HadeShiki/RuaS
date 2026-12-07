@@ -39,6 +39,8 @@ src-tauri/bundle/
 # OS
 .DS_Store
 Thumbs.db
+code-review/
+.cloud-attachments
 
 # Logs
 *.log

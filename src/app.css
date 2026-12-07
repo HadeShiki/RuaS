@@ -1,37 +1,122 @@
 @import "tailwindcss";
+
 @plugin "daisyui" {
-  themes: ruas, ruasLight;
+  themes: false;
+}
+
+@plugin "daisyui/theme" {
+  name: "ruas";
+  default: true;
+  prefersdark: true;
+  color-scheme: dark;
+
+  --color-primary: #38bdf8;
+  --color-primary-content: #04121f;
+  --color-secondary: #2563eb;
+  --color-secondary-content: #ffffff;
+  --color-accent: #e0f2fe;
+  --color-accent-content: #04121f;
+  --color-neutral: #0b1220;
+  --color-neutral-content: #eaf6ff;
+  --color-base-100: #050a14;
+  --color-base-200: #0a1322;
+  --color-base-300: #152238;
+  --color-base-content: #edf6ff;
+  --color-info: #38bdf8;
+  --color-info-content: #04121f;
+  --color-success: #00d47e;
+  --color-success-content: #080c12;
+  --color-warning: #ffb800;
+  --color-warning-content: #080c12;
+  --color-error: #ff4757;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 0.625rem;
+  --radius-field: 0.625rem;
+  --radius-box: 0.875rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "ruasLight";
+  default: false;
+  prefersdark: false;
+  color-scheme: light;
+
+  --color-primary: #0369a1;
+  --color-primary-content: #ffffff;
+  --color-secondary: #2563eb;
+  --color-secondary-content: #ffffff;
+  --color-accent: #0284c7;
+  --color-accent-content: #ffffff;
+  --color-neutral: #0a0a0a;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #ffffff;
+  --color-base-200: #f4f7fb;
+  --color-base-300: #dfe6f0;
+  --color-base-content: #0a0a0a;
+  --color-info: #0284c7;
+  --color-info-content: #ffffff;
+  --color-success: #059669;
+  --color-success-content: #ffffff;
+  --color-warning: #d97706;
+  --color-warning-content: #ffffff;
+  --color-error: #dc2626;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 0.625rem;
+  --radius-field: 0.625rem;
+  --radius-box: 0.875rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
 }
 
 @theme {
   --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", monospace;
-  
-  --color-brand-50: #eef6ff;
-  --color-brand-100: #d9ecff;
-  --color-brand-200: #bcd9ff;
-  --color-brand-300: #8abfff;
-  --color-brand-400: #539dff;
-  --color-brand-500: #2a7fff;
-  --color-brand-600: #1a63cc;
-  --color-brand-700: #154aa3;
-  --color-brand-800: #143c7e;
-  --color-brand-900: #153363;
-  --color-brand-950: #0d1d39;
 
-  --color-surface-0: #080c12;
-  --color-surface-1: #0e141c;
-  --color-surface-2: #151d2a;
-  --color-surface-3: #1d2736;
-  --color-surface-4: #253143;
-  --color-surface-border: #2a3648;
-  --color-surface-border-strong: #3a485c;
+  --animate-fade-in: fadeIn 180ms ease-out forwards;
+  --animate-slide-in-top: slideInTop 180ms ease-out forwards;
+  --animate-slide-in-right: slideInRight 180ms ease-out forwards;
+  --animate-scale-in: scaleIn 180ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
 
-  --color-accent-green: #00d47e;
-  --color-accent-amber: #ffb800;
-  --color-accent-red: #ff4757;
-  --color-accent-purple: #a855f7;
-  --color-accent-cyan: #06b6d4;
+@keyframes menuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideInTop {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: none; }
 }
 
 @layer base {
@@ -46,10 +131,6 @@
     @apply bg-base-100 text-base-content min-h-screen min-h-dvh;
   }
 
-  * {
-    @apply border-surface-border;
-  }
-
   ::selection {
     @apply bg-primary text-primary-content;
   }
@@ -60,98 +141,118 @@
 }
 
 @layer components {
-  .btn-ripple {
-    @apply relative overflow-hidden;
-  }
-
-  .btn-ripple::after {
-    @apply content-[''] absolute top-1/2 left-1/2 w-2 h-2 bg-current rounded-full
-           -translate-x-1/2 -translate-y-1/2 scale-0 opacity-0 pointer-events-none;
-  }
-
-  .btn-ripple:active::after {
-    animation: ripple 400ms ease-out;
-  }
-
-  .skeleton {
-    @apply relative overflow-hidden bg-surface-2;
-    background: linear-gradient(
-      90deg,
-      var(--color-surface-2) 25%,
-      var(--color-surface-3) 50%,
-      var(--color-surface-2) 75%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 1.5s linear infinite;
-  }
-
-  .card-interactive {
-    @apply transition-all duration-180 cursor-pointer;
-  }
-
-  .card-interactive:hover {
-    @apply border-primary shadow-lg shadow-primary/10;
-  }
-
-  .hover-lift {
-    @apply transition-transform duration-100 hover:-translate-y-0.5 hover:shadow-lg;
-  }
-
-  .hover-scale {
-    @apply transition-transform duration-100 hover:scale-[1.02] active:scale-[0.98];
-  }
-
-  .press-scale {
-    @apply active:scale-[0.96] transition-transform duration-0;
-  }
-
-  .glass {
-    @apply bg-base-100/80 backdrop-blur-lg border border-base-300/50;
-  }
-
   .text-gradient {
-    @apply bg-gradient-to-r from-primary via-accent to-purple-500 bg-clip-text text-transparent;
-  }
-
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-surface-3) var(--color-surface-1);
-  }
-
-  .scrollbar-thin::-webkit-scrollbar {
-    @apply w-2 h-2;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-track {
-    @apply bg-base-100;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    @apply bg-base-300 rounded-full border-2 border-base-100;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background-color: #253143;
+    @apply bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent;
   }
 }
 
+/*
+ * Aura block: a soft halo that reads as light on either surface.
+ * daisyUI paints the aura with `currentColor`, which turns into a dark smear behind
+ * transparent (ghost) buttons in the light theme, so the gradient is set per theme.
+ */
 @layer utilities {
-  .animate-in {
-    animation: fadeIn 180ms ease-out forwards;
+  /* Buttons: lift on hover, settle on press. */
+  .btn {
+    transition:
+      transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      background-color 200ms ease,
+      border-color 200ms ease,
+      color 200ms ease,
+      box-shadow 200ms ease;
   }
 
-  .animate-out {
-    animation: fadeOut 100ms ease-in forwards;
+  .btn:hover:not(:disabled):not(.btn-disabled) {
+    transform: translateY(-1px);
   }
 
-  .stagger-1 { animation-delay: 100ms; }
-  .stagger-2 { animation-delay: 200ms; }
-  .stagger-3 { animation-delay: 300ms; }
-  .stagger-4 { animation-delay: 400ms; }
-  .stagger-5 { animation-delay: 500ms; }
-  .stagger-6 { animation-delay: 600ms; }
-  .stagger-7 { animation-delay: 700ms; }
-  .stagger-8 { animation-delay: 800ms; }
+  .btn:active:not(:disabled):not(.btn-disabled) {
+    transform: translateY(0);
+  }
+
+  /* Toggle switch: spring thumb and a small press on the track. */
+  .toggle-track {
+    transition: background-color 200ms ease, border-color 200ms ease, scale 140ms ease;
+  }
+
+  .toggle-track:active {
+    scale: 0.95;
+  }
+
+  .toggle-thumb {
+    position: absolute;
+    top: 50%;
+    left: 0.125rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+    transform: translate(0, -50%);
+    transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .toggle-track[aria-checked='true'] .toggle-thumb {
+    transform: translate(1rem, -50%);
+  }
+
+  /* Dropdown menu reveal. */
+  .menu-pop {
+    transform-origin: top center;
+    animation: menuIn 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .aura.aura-block {
+    background-image: conic-gradient(
+      from var(--aura-angle),
+      transparent 225deg,
+      rgb(255 255 255 / 0.85)
+    );
+  }
+
+  /* Light theme: painted as a glow instead of daisyUI's filled rotating sector,
+   * so the halo also looks right behind transparent (ghost) buttons. */
+  [data-theme="ruasLight"] .aura.aura-block {
+    background-image: none;
+    animation: none;
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--accent, #38bdf8) 45%, transparent),
+      0 0 1.25rem 0 color-mix(in oklab, var(--accent, #38bdf8) 25%, transparent),
+      0 0 2.5rem 0.25rem color-mix(in oklab, var(--accent, #38bdf8) 12%, transparent);
+  }
+
+  [data-theme="ruasLight"] .aura.aura-block::before,
+  [data-theme="ruasLight"] .aura.aura-block::after {
+    display: none;
+  }
+
+  /* Softer tilt than daisyUI's default 10deg / 1.05 scale. */
+  .hover-3d.hover-3d-soft > :first-child {
+    transform: rotate3d(var(--transform), 0, 4deg);
+  }
+
+  .hover-3d.hover-3d-soft:hover > :first-child {
+    scale: 1.015;
+  }
+}
+
+:root[data-compact="true"] {
+  font-size: 15px;
+}
+
+:root[data-animations="false"] *,
+:root[data-animations="false"] *::before,
+:root[data-animations="false"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -160,12 +261,5 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-}
-
-@media (prefers-contrast: high) {
-  :root {
-    --color-surface-border: currentColor;
-    --color-surface-border-strong: currentColor;
   }
 }

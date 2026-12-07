@@ -1,7 +1,7 @@
 <!-- Badge Component -->
 <script lang="ts">
   import type { BadgeProps } from '$lib/types';
-  
+
   let {
     variant = 'neutral',
     size = 'md',
@@ -9,10 +9,10 @@
     class: className,
     id,
     'data-testid': testId,
-    ...restProps
-  } = $props();
+    children,
+  }: BadgeProps = $props();
 
-  const variantClasses = {
+  const variantClasses: Record<NonNullable<BadgeProps['variant']>, string> = {
     primary: 'badge-primary',
     success: 'badge-success',
     warning: 'badge-warning',
@@ -20,7 +20,7 @@
     neutral: 'badge-neutral',
   };
 
-  const sizeClasses = {
+  const sizeClasses: Record<NonNullable<BadgeProps['size']>, string> = {
     sm: 'badge-sm',
     md: '',
     lg: 'badge-lg',
@@ -31,21 +31,9 @@
   class="badge {variantClasses[variant]} {sizeClasses[size]} {className ?? ''}"
   {id}
   data-testid={testId}
-  {...restProps}
 >
   {#if dot}
-    <span class="badge-dot" aria-hidden="true"></span>
+    <span class="inline-block w-1.5 h-1.5 rounded-full bg-current opacity-70" aria-hidden="true"></span>
   {/if}
-  <slot />
+  {@render children?.()}
 </span>
-
-<style>
-  .badge-dot {
-    width: 0.375rem;
-    height: 0.375rem;
-    border-radius: 9999px;
-    background-color: currentColor;
-    opacity: 0.7;
-    margin-inline-end: 0.375rem;
-  }
-</style>

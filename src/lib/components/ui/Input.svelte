@@ -1,14 +1,15 @@
 <!-- Input Component -->
 <script lang="ts">
   import type { InputProps } from '$lib/types';
-  import { createEventDispatcher } from 'svelte';
-  
+  import Icon from './Icon.svelte';
+
   let {
     type = 'text',
     placeholder,
     value = '',
     disabled = false,
     required = false,
+    readonly = false,
     error = false,
     success = false,
     leftIcon,
@@ -18,67 +19,44 @@
     onFocus,
     onKeyDown,
     class: className,
+    style,
     id,
     'data-testid': testId,
-    ...restProps
-  } = $props();
+  }: InputProps = $props();
 
-  const dispatch = createEventDispatcher<{
-    change: string;
-    blur: void;
-    focus: void;
-    keydown: KeyboardEvent;
-  }>();
-
-  function handleChange(event: Event) {
-    const target = event.target as HTMLInputElement;
-    const newValue = target.value;
-    onChange?.(newValue);
-    dispatch('change', newValue);
-  }
-
-  function handleBlur(event: FocusEvent) {
-    onBlur?.();
-    dispatch('blur');
-  }
-
-  function handleFocus(event: FocusEvent) {
-    onFocus?.();
-    dispatch('focus');
-  }
-
-  function handleKeyDown(event: KeyboardEvent) {
-    onKeyDown?.(event);
-    dispatch('keydown', event);
+  function handleInput(event: Event) {
+    onChange?.((event.currentTarget as HTMLInputElement).value);
   }
 </script>
 
-<div class="relative">
+<div class="relative {className ?? ''}">
   {#if leftIcon}
-    <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-base-content/50">
-      <span data-svelte-icon={leftIcon}></span>
-    </div>
+    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50" aria-hidden="true">
+      <Icon name={leftIcon} class="w-4 h-4" />
+    </span>
   {/if}
 
   <input
-    type={type}
-    placeholder={placeholder}
-    value={value}
+    {type}
+    {placeholder}
+    {value}
     {disabled}
     {required}
-    class="input input-bordered w-full {error ? 'input-error' : ''} {success ? 'input-success' : ''} {leftIcon ? 'pl-10' : ''} {rightIcon ? 'pr-10' : ''} {className ?? ''}"
+    {readonly}
     {id}
+    {style}
     data-testid={testId}
-    oninput={handleChange}
-    onblur={handleBlur}
-    onfocus={handleFocus}
-    onkeydown={handleKeyDown}
-    {...restProps}
+    aria-invalid={error}
+    class="input input-bordered w-full {error ? 'input-error' : ''} {success ? 'input-success' : ''} {leftIcon ? 'pl-10' : ''} {rightIcon ? 'pr-10' : ''}"
+    oninput={handleInput}
+    onblur={() => onBlur?.()}
+    onfocus={() => onFocus?.()}
+    onkeydown={event => onKeyDown?.(event)}
   />
 
   {#if rightIcon}
-    <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-base-content/50">
-      <span data-svelte-icon={rightIcon}></span>
-    </div>
+    <span class="absolute inset-y-0 right-0 flex items-center pr-3 text-base-content/50" aria-hidden="true">
+      <Icon name={rightIcon} class="w-4 h-4" />
+    </span>
   {/if}
 </div>

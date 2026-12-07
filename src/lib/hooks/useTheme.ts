@@ -1,5 +1,7 @@
 // Theme Hook
+import { get } from 'svelte/store';
 import { themeStore } from '$lib/stores/theme';
+import { uiSettings } from '$lib/stores/settings';
 import type { UseThemeReturn, Theme } from '$lib/types';
 
 export function useTheme(): UseThemeReturn {
@@ -15,15 +17,10 @@ export function useTheme(): UseThemeReturn {
       return t;
     },
     get accentColor() {
-      let c = '#2a7fff';
-      // This would come from settings store in a real implementation
-      return c;
+      return get(uiSettings).accentColor;
     },
     setTheme: (theme: Theme) => themeStore.set(theme),
-    setAccentColor: (color: string) => {
-      // Would update settings store
-      document.documentElement.style.setProperty('--color-brand-500', color);
-    },
+    setAccentColor: (color: string) => uiSettings.update({ accentColor: color }),
     toggleAnimations: (enabled: boolean) => {
       document.documentElement.dataset.animations = enabled ? 'true' : 'false';
     },
@@ -38,7 +35,7 @@ export function useTheme(): UseThemeReturn {
 
 // Reactive versions
 export function useResolvedTheme() {
-  return { 
+  return {
     subscribe: (callback: (value: 'light' | 'dark') => void) => {
       let current: 'light' | 'dark' = 'dark';
       themeStore.subscribe(t => {
