@@ -1,7 +1,22 @@
-// Settings Store - Manages all user settings
+// Settings Store - single source of truth, persisted by the Tauri backend
 import { derived, get, writable } from 'svelte/store';
 import { browser } from '$app/environment';
-import type { SettingsExport, LauncherConfig, UpdaterConfig, UiConfig, AdvancedConfig } from '$lib/types';
+import {
+  getSettings,
+  resetSettings,
+  updateAdvancedSettings,
+  updateLauncherSettings,
+  updateUiSettings,
+  updateUpdaterSettings,
+} from '$lib/api';
+import { themeStore } from './theme';
+import type {
+  AdvancedConfig,
+  LauncherConfig,
+  SettingsExport,
+  UiConfig,
+  UpdaterConfig,
+} from '$lib/types';
 
 export const DEFAULT_SETTINGS: SettingsExport = {
   launcher: {
@@ -43,6 +58,7 @@ export const DEFAULT_SETTINGS: SettingsExport = {
 
 const STORAGE_KEY = 'ruas-settings';
 const LEGACY_DEFAULT_ACCENT = '#2a7fff';
+const SYNC_DELAY_MS = 350;
 
 function cloneDefaults(): SettingsExport {
   return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as SettingsExport;
@@ -84,8 +100,43 @@ if (browser) {
   });
 }
 
+function canReachBackend(): boolean {
+  return browser && typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+let hydrated = false;
+let hydrating = false;
+const pendingSync = new Map<keyof SettingsExport, ReturnType<typeof setTimeout>>();
+
+function pushSection(key: keyof SettingsExport): void {
+  if (!hydrated || hydrating || !canReachBackend()) return;
+
+  const timer = pendingSync.get(key);
+  if (timer) clearTimeout(timer);
+
+  pendingSync.set(
+    key,
+    setTimeout(() => {
+      pendingSync.delete(key);
+      const value = get(store)[key];
+
+      void (async () => {
+        try {
+          if (key === 'launcher') await updateLauncherSettings(value as LauncherConfig);
+          else if (key === 'updater') await updateUpdaterSettings(value as UpdaterConfig);
+          else if (key === 'ui') await updateUiSettings(value as UiConfig);
+          else await updateAdvancedSettings(value as AdvancedConfig);
+        } catch (err) {
+          console.error(`Could not save ${key} settings`, err);
+        }
+      })();
+    }, SYNC_DELAY_MS)
+  );
+}
+
 function updateSection<K extends keyof SettingsExport>(key: K, patch: Partial<SettingsExport[K]>) {
   store.update(current => ({ ...current, [key]: { ...current[key], ...patch } }));
+  pushSection(key);
 }
 
 function sectionStore<K extends keyof SettingsExport>(key: K) {
@@ -99,7 +150,37 @@ export const settingsStore = {
   subscribe: store.subscribe,
   set: store.set,
   update: store.update,
-  reset: () => store.set(cloneDefaults()),
+
+  /**
+   * โหลดค่าจริงจาก backend แทน localStorage
+   * คืน true เมื่ออ่านสำเร็จ (ใช้ตัดสินใจว่าจะทับ theme ที่เก็บไว้หรือไม่)
+   */
+  hydrate: async (): Promise<boolean> => {
+    if (!canReachBackend()) return false;
+
+    hydrating = true;
+    try {
+      const remote = normalizeSettings(await getSettings());
+      store.set(remote);
+      hydrated = true;
+      themeStore.set(remote.ui.theme);
+      return true;
+    } catch (err) {
+      console.error('Could not load settings from the backend', err);
+      hydrated = true;
+      return false;
+    } finally {
+      hydrating = false;
+    }
+  },
+
+  reset: () => {
+    store.set(cloneDefaults());
+    if (canReachBackend()) {
+      void resetSettings().catch(err => console.error('Could not reset backend settings', err));
+    }
+  },
+
   updateLauncher: (config: Partial<LauncherConfig>) => updateSection('launcher', config),
   updateUpdater: (config: Partial<UpdaterConfig>) => updateSection('updater', config),
   updateUi: (config: Partial<UiConfig>) => updateSection('ui', config),
@@ -108,6 +189,7 @@ export const settingsStore = {
   import: (json: string): boolean => {
     try {
       store.set(normalizeSettings(JSON.parse(json) as Partial<SettingsExport>));
+      (['launcher', 'updater', 'ui', 'advanced'] as const).forEach(pushSection);
       return true;
     } catch {
       return false;

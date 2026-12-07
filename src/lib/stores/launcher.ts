@@ -2,6 +2,7 @@
 import { writable, derived } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { notifications } from '$lib/stores/notifications';
 import type { LaunchRequest, LaunchResponse, RobloxProcessInfo } from '$lib/types';
 
 interface LauncherState {
@@ -141,9 +142,27 @@ function createLauncherStore() {
           const { event: name, payload } = event.payload;
           if (name !== 'LauncherEvent') return;
 
-          const launcherEvent = payload as { type?: string };
+          const launcherEvent = payload as {
+            type?: string;
+            data?: { pid?: number; error?: string; exitCode?: number | null };
+          };
+
           if (launcherEvent.type === 'GameLaunched' || launcherEvent.type === 'GameClosed') {
             void getProcesses();
+          }
+
+          // handoff ไม่มี pid กลับมา — event นี้คือหลักฐานเดียวว่าเกมขึ้นจริง
+          if (launcherEvent.type === 'GameLaunchFailed') {
+            notifications.error(
+              'Roblox Did Not Start',
+              launcherEvent.data?.error ?? 'The Roblox client did not open'
+            );
+          } else if (launcherEvent.type === 'GameClosed') {
+            const code = launcherEvent.data?.exitCode;
+            notifications.info(
+              'Roblox Closed',
+              code == null ? 'The game session ended' : `The game exited with code ${code}`
+            );
           }
         });
       } catch {

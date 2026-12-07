@@ -82,6 +82,12 @@ pub struct AdvancedSettings {
     pub hardware_acceleration: bool,
     pub custom_css: Option<String>,
     pub experimental_features: bool,
+    /// Enable Discord Rich Presence (Bloxstrap-style). Requires a valid application id.
+    #[serde(default)]
+    pub discord_rich_presence: bool,
+    /// Discord application (client) id used for Rich Presence.
+    #[serde(default)]
+    pub discord_application_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -101,7 +107,7 @@ impl Default for AppConfig {
                 name: "RuaS".to_string(),
                 version: env!("CARGO_PKG_VERSION").to_string(),
                 author: "Lunar".to_string(),
-                github_repo: "lunar/ruas".to_string(),
+                github_repo: "HadeShiki/RuaS".to_string(),
                 protocol_scheme: "roblox-player".to_string(),
             },
             launcher: LauncherSettings {
@@ -119,11 +125,11 @@ impl Default for AppConfig {
                 auto_download: true,
                 auto_install: false,
                 channel: UpdateChannel::Stable,
-                github_repo: "lunar/ruas".to_string(),
+                github_repo: "HadeShiki/RuaS".to_string(),
             },
             ui: UiSettings {
                 theme: Theme::System,
-                accent_color: "#0066cc".to_string(),
+                accent_color: "#38bdf8".to_string(),
                 animations_enabled: true,
                 reduced_motion: false,
                 compact_mode: false,
@@ -138,6 +144,8 @@ impl Default for AppConfig {
                 hardware_acceleration: true,
                 custom_css: None,
                 experimental_features: false,
+                discord_rich_presence: false,
+                discord_application_id: String::new(),
             },
         }
     }

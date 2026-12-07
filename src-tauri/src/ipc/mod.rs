@@ -47,6 +47,10 @@ pub struct AdvancedConfig {
     pub hardware_acceleration: bool,
     pub custom_css: Option<String>,
     pub experimental_features: bool,
+    #[serde(default)]
+    pub discord_rich_presence: bool,
+    #[serde(default)]
+    pub discord_application_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -181,6 +181,65 @@ impl Default for ProcessManager {
     }
 }
 
+/// ถือ handle ของ process ไว้เพื่ออ่าน exit code ได้แม้ process ปิดไปแล้ว
+#[cfg(target_os = "windows")]
+pub struct ExitProbe {
+    handle: isize,
+}
+
+#[cfg(target_os = "windows")]
+impl ExitProbe {
+    pub fn open(pid: u32) -> Option<Self> {
+        use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+
+        unsafe {
+            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+                .ok()
+                .map(|handle| Self {
+                    handle: handle.0 as isize,
+                })
+        }
+    }
+
+    /// None ขณะ process ยังรันอยู่ (STILL_ACTIVE = 259)
+    pub fn exit_code(&self) -> Option<i32> {
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::Threading::GetExitCodeProcess;
+
+        unsafe {
+            let handle = HANDLE(self.handle as *mut _);
+            let mut code: u32 = 0;
+            GetExitCodeProcess(handle, &mut code).ok()?;
+            (code != 259).then_some(code as i32)
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl Drop for ExitProbe {
+    fn drop(&mut self) {
+        use windows::Win32::Foundation::{CloseHandle, HANDLE};
+
+        unsafe {
+            let _ = CloseHandle(HANDLE(self.handle as *mut _));
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub struct ExitProbe;
+
+#[cfg(not(target_os = "windows"))]
+impl ExitProbe {
+    pub fn open(_pid: u32) -> Option<Self> {
+        None
+    }
+
+    pub fn exit_code(&self) -> Option<i32> {
+        None
+    }
+}
+
 pub fn find_roblox_processes() -> Vec<u32> {
     let mut system = System::new_all();
     system.refresh_processes();

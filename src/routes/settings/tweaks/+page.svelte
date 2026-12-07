@@ -7,6 +7,7 @@
     applyMods,
     getFastFlags,
     getMods,
+    restoreFastFlagsBackup,
     saveFastFlags,
     setFpsCap,
     setMultiInstance,
@@ -110,6 +111,15 @@
       notifications.error('Could Not Save FastFlags', describeError(err));
     } finally {
       savingFlags = false;
+    }
+  }
+
+  async function handleRestoreBackup() {
+    try {
+      applyFlagsState(await restoreFastFlagsBackup());
+      notifications.success('Backup Restored', 'ClientAppSettings.json is back to its original contents');
+    } catch (err) {
+      notifications.error('Could Not Restore Backup', describeError(err));
     }
   }
 
@@ -275,11 +285,40 @@
         <div class="flex flex-wrap items-center gap-2">
           {#if flags?.path}
             <Badge variant="neutral" size="sm">ClientAppSettings.json</Badge>
+            {#if flags.version}
+              <Badge variant="success" size="sm">{flags.version}</Badge>
+            {/if}
             <span class="text-xs text-base-content/60 font-mono truncate max-w-full">{flags.path}</span>
           {:else}
             <Badge variant="warning" size="sm">No settings file yet</Badge>
           {/if}
         </div>
+
+        {#if flags?.lastLaunchFailed}
+          <Card padding="sm" class="bg-error/5 border-error/20">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div class="flex items-start gap-3 flex-1">
+                <Icon name="alert-triangle" class="w-5 h-5 text-error flex-shrink-0 mt-0.5" />
+                <div>
+                  <p class="font-medium text-base-content">Roblox did not start after the last change</p>
+                  <p class="text-sm text-base-content/70 mt-1">
+                    A fast flag may be incompatible with this client version. Restore the original file
+                    if the game still fails to open.
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="danger"
+                size="sm"
+                leftIcon="refresh-cw"
+                onclick={handleRestoreBackup}
+                disabled={!flags?.backupPath}
+              >
+                Restore Backup
+              </Button>
+            </div>
+          </Card>
+        {/if}
 
         <label class="sr-only" for="fastflags-json">ClientAppSettings.json contents</label>
         <textarea
@@ -311,6 +350,15 @@
           >
             Reload
           </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            leftIcon="archive"
+            onclick={handleRestoreBackup}
+            disabled={savingFlags || !flags?.backupPath}
+          >
+            Restore Backup
+          </Button>
           {#if flagsDirty}
             <span class="text-xs text-base-content/60">Unsaved changes</span>
           {/if}
@@ -318,7 +366,8 @@
 
         <p class="text-xs text-base-content/60">
           RuaS keeps the first original file as <span class="font-mono">ClientAppSettings.backup.json</span>
-          before writing. Roblox overwrites these files on update, so re-saving may be needed afterwards.
+          before writing, and re-applies the saved flags automatically when Roblox updates to a new
+          <span class="font-mono">version-*</span> folder. The backup always stays at the original contents.
         </p>
       </div>
     </SettingsSection>

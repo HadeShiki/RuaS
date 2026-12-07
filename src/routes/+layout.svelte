@@ -3,7 +3,8 @@
   import { onMount } from 'svelte';
   import { browser } from '$app/environment';
   import { themeStore, systemTheme } from '$lib/stores/theme';
-  import { uiSettings, advancedSettings } from '$lib/stores/settings';
+  import { settingsStore, uiSettings, advancedSettings } from '$lib/stores/settings';
+  import { launcherStore } from '$lib/stores/launcher';
   import { readableAccent } from '$lib/utils';
   import { notifications } from '$lib/stores/notifications';
   import Toast from '$lib/components/ui/Toast.svelte';
@@ -14,6 +15,37 @@
 
   onMount(() => {
     themeStore.init();
+    // backend เป็นเจ้าของค่าจริง — localStorage เป็นแค่ cache ไว้แสดงก่อนโหลดเสร็จ
+    void settingsStore.hydrate();
+    // ต้องฟังทุกหน้า ไม่ใช่แค่ dashboard เพื่อให้รู้ว่าเกมขึ้นจริง/ปิดแล้ว
+    void launcherStore.initListeners();
+
+    // ป้องกัน devtools: บล็อกเมนูคลิกขวา, F12, Ctrl+Shift+I/J/C, Ctrl+U
+    const block = (event: KeyboardEvent | MouseEvent) => {
+      if (event instanceof MouseEvent) {
+        event.preventDefault();
+        return;
+      }
+      const key = event.key.toLowerCase();
+      const ctrl = event.ctrlKey || event.metaKey;
+      const shift = event.shiftKey;
+      if (key === 'f12') { event.preventDefault(); return; }
+      if (ctrl && shift && (key === 'i' || key === 'j' || key === 'c')) { event.preventDefault(); return; }
+      if (ctrl && key === 'u') { event.preventDefault(); return; }
+    };
+    document.addEventListener('contextmenu', block, true);
+    document.addEventListener('keydown', block, true);
+    return () => {
+      document.removeEventListener('contextmenu', block, true);
+      document.removeEventListener('keydown', block, true);
+    };
+  });
+
+  // ปุ่มสลับ theme บน dashboard เปลี่ยนแค่ themeStore; เก็บลง ui settings ให้ sync ตาม
+  $effect(() => {
+    const theme = $themeStore;
+    if (!browser) return;
+    if ($uiSettings.theme !== theme) uiSettings.update({ theme });
   });
 
   $effect(() => {

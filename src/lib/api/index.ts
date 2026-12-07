@@ -8,6 +8,7 @@ import type {
   UpdateInfo, 
   SettingsExport,
   LauncherConfig,
+  DiagnosticsReport,
   FastFlagsState,
   ModsState,
   UpdaterConfig,
@@ -76,6 +77,10 @@ export async function setFpsCap(limit: number | null): Promise<FastFlagsState> {
   return invoke<FastFlagsState>('set_fps_cap', { limit });
 }
 
+export async function restoreFastFlagsBackup(): Promise<FastFlagsState> {
+  return invoke<FastFlagsState>('restore_fastflags_backup');
+}
+
 export async function getMods(): Promise<ModsState> {
   return invoke<ModsState>('get_mods');
 }
@@ -86,6 +91,15 @@ export async function applyMods(): Promise<number> {
 
 export async function setMultiInstance(enabled: boolean): Promise<void> {
   return invoke('set_multi_instance', { enabled });
+}
+
+// Diagnostics
+export async function getDiagnostics(): Promise<DiagnosticsReport> {
+  return invoke<DiagnosticsReport>('get_diagnostics');
+}
+
+export async function exportDiagnostics(): Promise<string> {
+  return invoke<string>('export_diagnostics');
 }
 
 // Updater

@@ -55,6 +55,29 @@ export interface FastFlagsState {
   path: string | null;
   values: Record<string, string>;
   backupPath: string | null;
+  version: string | null;
+  snapshotVersion: string | null;
+  lastLaunchFailed: boolean;
+}
+
+export interface DiagnosticsReport {
+  appVersion: string;
+  os: string;
+  arch: string;
+  robloxPath: string | null;
+  robloxVersion: string | null;
+  fastflagsPath: string | null;
+  fastflagCount: number;
+  backupPath: string | null;
+  lastLaunchFailed: boolean;
+  modsDir: string;
+  modCount: number;
+  contentDir: string | null;
+  multiInstance: boolean;
+  multiInstanceActive: boolean;
+  protocolHandler: boolean;
+  configDir: string | null;
+  logDir: string | null;
 }
 
 export interface ModFileInfo {

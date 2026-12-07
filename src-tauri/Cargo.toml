@@ -22,7 +22,6 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-store = "2"
-tauri-plugin-updater = "2"
 tauri-plugin-log = "2"
 tauri-plugin-deep-link = "2"
 tauri-plugin-process = "2"
@@ -56,7 +55,6 @@ semver = "1"
 
 # System Operations
 directories = "5"
-which = "6"
 sysinfo = { version = "0.30", features = ["serde"] }
 
 # Logging & Diagnostics
@@ -71,18 +69,18 @@ chrono = { version = "0.4", features = ["serde"] }
 url = "2"
 glob = "0.3"
 walkdir = "2"
-notify = "6"
 lazy_static = "1.4"
 once_cell = "1.19"
 
 # Config
-config = { version = "0.14", features = ["json", "toml"] }
 figment = { version = "0.10", features = ["toml", "env"] }
 toml = "0.8"
 
 # Crypto (for secure storage)
 ring = "0.17"
-data-encoding = "2"
+
+# Discord Rich Presence
+discord-rich-presence = "1"
 
 # Windows API (for detector)
 winapi = { version = "0.3", features = ["winver", "libloaderapi", "handleapi", "errhandlingapi", "winnt", "minwindef"] }

@@ -13,6 +13,7 @@
     { id: 'appearance', label: 'Appearance', icon: 'palette' },
     { id: 'tweaks', label: 'Tweaks', icon: 'zap' },
     { id: 'advanced', label: 'Advanced', icon: 'settings' },
+    { id: 'diagnostics', label: 'Diagnostics', icon: 'activity' },
     { id: 'about', label: 'About', icon: 'info' },
   ];
 

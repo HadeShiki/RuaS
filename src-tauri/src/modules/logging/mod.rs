@@ -15,7 +15,9 @@ pub fn init_logging(app_handle: &tauri::AppHandle, log_level: LogLevel) -> Resul
         std::fs::create_dir_all(&log_dir).expect("Failed to create log directory");
 
         let file_appender = rolling::daily(log_dir, "ruas.log");
-        let (non_blocking, _guard) = non_blocking(file_appender);
+        let (non_blocking, guard) = non_blocking(file_appender);
+        // keep the guard alive for the lifetime of the process so the file writer is not dropped
+        std::mem::forget(guard);
 
         let env_filter = EnvFilter::try_from_default_env()
             .unwrap_or_else(|_| EnvFilter::new(log_level_to_filter(log_level)));
@@ -31,10 +33,10 @@ pub fn init_logging(app_handle: &tauri::AppHandle, log_level: LogLevel) -> Resul
             .with_ansi(true)
             .with_filter(env_filter);
 
-        tracing_subscriber::registry()
+        let _ = tracing_subscriber::registry()
             .with(file_layer)
             .with(console_layer)
-            .init();
+            .try_init();
 
         info!("Logging initialized");
     });

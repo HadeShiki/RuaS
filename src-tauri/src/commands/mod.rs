@@ -15,6 +15,7 @@ use tracing::{info, warn};
 pub struct LauncherState(pub Arc<Mutex<Launcher>>);
 pub struct UpdaterState(pub Arc<Mutex<Updater>>);
 pub struct SettingsState(pub Arc<Mutex<SettingsManager>>);
+pub type DiscordState = crate::modules::DiscordState;
 
 #[tauri::command]
 pub async fn get_app_info() -> Result<AppInfo> {
@@ -22,7 +23,7 @@ pub async fn get_app_info() -> Result<AppInfo> {
         name: "RuaS".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         author: "Lunar".to_string(),
-        github_repo: "lunar/ruas".to_string(),
+        github_repo: "HadeShiki/RuaS".to_string(),
         protocol_scheme: "roblox-player".to_string(),
     })
 }
@@ -184,6 +185,8 @@ pub async fn get_settings(settings: State<'_, SettingsState>) -> Result<Settings
             hardware_acceleration: config.advanced.hardware_acceleration,
             custom_css: config.advanced.custom_css,
             experimental_features: config.advanced.experimental_features,
+            discord_rich_presence: config.advanced.discord_rich_presence,
+            discord_application_id: config.advanced.discord_application_id,
         },
     })
 }
@@ -244,16 +247,29 @@ pub async fn update_ui_settings(config: UiConfig, settings: State<'_, SettingsSt
 }
 
 #[tauri::command]
-pub async fn update_advanced_settings(config: AdvancedConfig, settings: State<'_, SettingsState>) -> Result<()> {
-    let settings = settings.0.lock().await;
-    settings.update_advanced_settings(crate::core::config::AdvancedSettings {
+pub async fn update_advanced_settings(
+    config: AdvancedConfig,
+    settings: State<'_, SettingsState>,
+    discord: State<'_, crate::modules::DiscordState>,
+) -> Result<()> {
+    let sm = settings.0.lock().await;
+    sm.update_advanced_settings(crate::core::config::AdvancedSettings {
         log_level: config.log_level,
         debug_mode: config.debug_mode,
         telemetry_enabled: config.telemetry_enabled,
         hardware_acceleration: config.hardware_acceleration,
         custom_css: config.custom_css,
         experimental_features: config.experimental_features,
-    }).await
+        discord_rich_presence: config.discord_rich_presence,
+        discord_application_id: config.discord_application_id,
+    }).await?;
+    let cfg = sm.get_config().await;
+    drop(sm);
+
+    // Reconfigure Discord Rich Presence from the freshly saved settings.
+    let mut d = discord.0.lock().await;
+    d.configure(cfg.advanced.discord_rich_presence, cfg.advanced.discord_application_id);
+    Ok(())
 }
 
 #[tauri::command]
@@ -303,7 +319,7 @@ pub async fn save_fastflags(
         AppError::RobloxNotFound("Roblox is not installed, so there is no client to configure".to_string())
     })?;
 
-    tweaks::write_fastflags(&path, &values)?;
+    tweaks::save_fastflags(&path, &values)?;
     tweaks::read_fastflags(Some(&path))
 }
 
@@ -317,6 +333,17 @@ pub async fn set_fps_cap(
     })?;
 
     tweaks::set_fps_cap(&path, limit)
+}
+
+#[tauri::command]
+pub async fn restore_fastflags_backup(
+    launcher: State<'_, LauncherState>,
+) -> Result<tweaks::FastFlagsState> {
+    let path = launcher.0.lock().await.get_roblox_path().await.ok_or_else(|| {
+        AppError::RobloxNotFound("Roblox is not installed, so there is no client to configure".to_string())
+    })?;
+
+    tweaks::restore_fastflags_backup(&path)
 }
 
 #[tauri::command]
@@ -352,6 +379,72 @@ pub async fn set_multi_instance(
     }
 
     Ok(())
+}
+
+async fn build_diagnostics(
+    app: &AppHandle,
+    roblox_path: Option<&std::path::Path>,
+    config: &crate::core::AppConfig,
+    protocol_handler: bool,
+) -> Result<serde_json::Value> {
+    let flags = tweaks::read_fastflags(roblox_path)?;
+    let mods = tweaks::list_mods(roblox_path)?;
+    let log_dir = app.path().app_data_dir().ok().map(|dir| dir.join("logs"));
+
+    Ok(serde_json::json!({
+        "appVersion": env!("CARGO_PKG_VERSION"),
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "robloxPath": roblox_path.map(|path| path.display().to_string()),
+        "robloxVersion": roblox_path.and_then(tweaks::version_label),
+        "fastflagsPath": flags.path,
+        "fastflagCount": flags.values.len(),
+        "backupPath": flags.backup_path,
+        "lastLaunchFailed": flags.last_launch_failed,
+        "modsDir": mods.mods_dir,
+        "modCount": mods.files.len(),
+        "contentDir": mods.content_dir,
+        "multiInstance": config.launcher.multi_instance,
+        "multiInstanceActive": tweaks::multi_instance_active(),
+        "protocolHandler": protocol_handler,
+        "configDir": crate::core::AppConfig::config_dir()
+            .ok()
+            .map(|path| path.display().to_string()),
+        "logDir": log_dir.map(|path| path.display().to_string()),
+    }))
+}
+
+#[tauri::command]
+pub async fn get_diagnostics(
+    app: AppHandle,
+    launcher: State<'_, LauncherState>,
+    settings: State<'_, SettingsState>,
+    handler: State<'_, DeepLinkHandler>,
+) -> Result<serde_json::Value> {
+    let path = launcher.0.lock().await.get_roblox_path().await;
+    let config = settings.0.lock().await.get_config().await;
+
+    build_diagnostics(&app, path.as_deref(), &config, handler.is_registered()).await
+}
+
+#[tauri::command]
+pub async fn export_diagnostics(
+    app: AppHandle,
+    launcher: State<'_, LauncherState>,
+    settings: State<'_, SettingsState>,
+    handler: State<'_, DeepLinkHandler>,
+) -> Result<String> {
+    let path = launcher.0.lock().await.get_roblox_path().await;
+    let config = settings.0.lock().await.get_config().await;
+    let report = build_diagnostics(&app, path.as_deref(), &config, handler.is_registered()).await?;
+
+    let dir = crate::core::AppConfig::data_dir()?.join("diagnostics");
+    std::fs::create_dir_all(&dir)?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let file = dir.join(format!("ruas-diagnostics-{stamp}.json"));
+    std::fs::write(&file, serde_json::to_string_pretty(&report)?)?;
+
+    Ok(file.display().to_string())
 }
 
 #[tauri::command]

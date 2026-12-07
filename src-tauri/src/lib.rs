@@ -4,7 +4,7 @@ pub mod commands;
 pub mod ipc;
 
 use crate::core::{AppConfig, Result};
-use crate::modules::{Launcher, Updater, SettingsManager, init_logging, DeepLinkHandler};
+use crate::modules::{Launcher, Updater, SettingsManager, init_logging, DeepLinkHandler, init_global};
 use crate::commands::{
     LauncherState, UpdaterState, SettingsState,
     get_app_info, detect_roblox, get_roblox_path, set_roblox_path,
@@ -14,7 +14,8 @@ use crate::commands::{
     update_ui_settings, update_advanced_settings, reset_settings,
     export_settings, import_settings, open_external, show_in_folder, set_protocol_handler,
     is_protocol_handler_registered, get_system_info,
-    get_fastflags, save_fastflags, set_fps_cap, get_mods, apply_mods, set_multi_instance,
+    get_fastflags, save_fastflags, set_fps_cap, restore_fastflags_backup, get_mods, apply_mods,
+    set_multi_instance, get_diagnostics, export_diagnostics,
 };
 use tauri::{Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -27,7 +28,6 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_log::Builder::new()
             .level(log::LevelFilter::Info)
             .build())
@@ -80,8 +80,20 @@ pub fn run() {
 
             app.manage(LauncherState(launcher.clone()));
             app.manage(UpdaterState(updater));
-            app.manage(SettingsState(settings_manager));
+            app.manage(SettingsState(settings_manager.clone()));
             app.manage(DeepLinkHandler::new(launcher));
+
+            // Discord Rich Presence (Bloxstrap-style), gated by settings.
+            let discord = init_global();
+            {
+                let cfg = config.clone();
+                let d = discord.clone();
+                tauri::async_runtime::spawn(async move {
+                    let mut guard = d.lock().await;
+                    guard.configure(cfg.advanced.discord_rich_presence, cfg.advanced.discord_application_id);
+                });
+            }
+            app.manage(discord.clone());
 
             // ลิงก์ roblox-player:// ที่ OS ส่งเข้ามาขณะแอปรันอยู่
             let link_handle = app_handle.clone();
@@ -145,9 +157,12 @@ pub fn run() {
             get_fastflags,
             save_fastflags,
             set_fps_cap,
+            restore_fastflags_backup,
             get_mods,
             apply_mods,
             set_multi_instance,
+            get_diagnostics,
+            export_diagnostics,
             get_system_info,
         ])
         .run(tauri::generate_context!())
