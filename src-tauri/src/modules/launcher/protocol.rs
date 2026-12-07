@@ -10,84 +10,101 @@ pub struct LaunchParams {
     pub is_play_together: bool,
     pub launch_data: Option<String>,
     pub custom_args: Vec<String>,
+    /// URI ต้นฉบับที่ได้รับมา — ต้องส่งต่อให้ Roblox ตามเดิมเพื่อรักษา auth ticket
+    pub raw: String,
+    /// มี `gameinfo` = URI นี้พก authentication ticket มาจากเบราว์เซอร์
+    pub has_ticket: bool,
 }
 
 impl LaunchParams {
     pub fn from_url(url: &str) -> Result<Self> {
-        let parsed = Url::parse(url).map_err(|e| AppError::Protocol(format!("Invalid URL: {}", e)))?;
+        let parsed = Url::parse(url)
+            .map_err(|e| AppError::Protocol(format!("Invalid URL: {}", e)))?;
 
-        if parsed.scheme() != "roblox-player" && parsed.scheme() != "roblox" {
-            return Err(AppError::Protocol(format!("Unsupported scheme: {}", parsed.scheme())));
+        let scheme = parsed.scheme();
+        if scheme != "roblox-player" && scheme != "roblox" {
+            return Err(AppError::Protocol(format!("Unsupported scheme: {}", scheme)));
         }
 
-        let mut params = LaunchParams {
-            place_id: 0,
-            job_id: None,
-            game_instance_id: None,
-            is_play_together: false,
-            launch_data: None,
-            custom_args: Vec::new(),
-        };
+        // `roblox-player:1+launchmode:play+gameinfo:...` เป็น key/value คั่นด้วย '+'
+        // ส่วน `roblox://experiences/start?placeId=...` ใช้ query string
+        let mut fields: HashMap<String, String> = HashMap::new();
 
-        for (key, value) in parsed.query_pairs() {
-            match key.as_ref() {
-                "placeId" | "place_id" => {
-                    params.place_id = value.parse().map_err(|_| {
-                        AppError::Protocol(format!("Invalid placeId: {}", value))
-                    })?;
-                }
-                "jobId" | "job_id" => {
-                    params.job_id = Some(value.to_string());
-                }
-                "gameInstanceId" | "game_instance_id" => {
-                    params.game_instance_id = Some(value.to_string());
-                }
-                "isPlayTogether" | "is_play_together" => {
-                    params.is_play_together = value == "true" || value == "1";
-                }
-                "launchData" | "launch_data" => {
-                    params.launch_data = Some(value.to_string());
-                }
-                "args" | "customArgs" | "custom_args" => {
-                    params.custom_args = value.split(',').map(|s| s.trim().to_string()).collect();
-                }
-                _ => {}
+        for part in parsed.path().split('+') {
+            if let Some((key, value)) = part.split_once(':') {
+                fields.insert(key.to_lowercase(), percent_decode(value));
             }
         }
 
-        if params.place_id == 0 {
-            return Err(AppError::Protocol("Missing placeId".to_string()));
+        for (key, value) in parsed.query_pairs() {
+            fields.insert(key.to_lowercase(), value.into_owned());
         }
 
-        Ok(params)
+        let place_id = fields
+            .get("placeid")
+            .and_then(|value| value.parse::<u64>().ok())
+            .or_else(|| {
+                fields
+                    .get("placelauncherurl")
+                    .and_then(|value| place_id_from_launcher_url(value))
+            })
+            .unwrap_or(0);
+
+        // ค่า `gameinfo` ที่เป็นตัวเลขล้วนคือ place id ปลอมจากไคลเอนต์เก่า ไม่ใช่ ticket
+        let has_ticket = fields
+            .get("gameinfo")
+            .map(|ticket| !ticket.is_empty() && ticket.parse::<u64>().is_err())
+            .unwrap_or(false);
+
+        Ok(LaunchParams {
+            place_id,
+            job_id: non_empty(&fields, "jobid"),
+            game_instance_id: non_empty(&fields, "gameinstanceid"),
+            is_play_together: matches!(
+                fields.get("isplaytogether").map(String::as_str),
+                Some("true") | Some("1")
+            ),
+            launch_data: non_empty(&fields, "launchdata"),
+            custom_args: fields
+                .get("args")
+                .or_else(|| fields.get("customargs"))
+                .map(|value| {
+                    value
+                        .split(',')
+                        .map(|part| part.trim().to_string())
+                        .filter(|part| !part.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            raw: url.to_string(),
+            has_ticket,
+        })
     }
+}
 
-    pub fn to_args(&self, roblox_path: &std::path::Path) -> Vec<String> {
-        let mut args = Vec::new();
+fn non_empty(fields: &HashMap<String, String>, key: &str) -> Option<String> {
+    fields.get(key).filter(|value| !value.is_empty()).cloned()
+}
 
-        args.push("--app".to_string());
-        args.push(format!("roblox-player:1+launchmode:play+gameinfo:{}", self.place_id));
+fn percent_decode(value: &str) -> String {
+    url::form_urlencoded::parse(format!("v={}", value).as_bytes())
+        .next()
+        .map(|(_, decoded)| decoded.into_owned())
+        .unwrap_or_else(|| value.to_string())
+}
 
-        if let Some(job_id) = &self.job_id {
-            args.push(format!("+jobId:{}", job_id));
-        }
+fn place_id_from_launcher_url(value: &str) -> Option<u64> {
+    let candidate = if value.contains("://") {
+        value.to_string()
+    } else {
+        format!("https://{}", value)
+    };
 
-        if let Some(instance_id) = &self.game_instance_id {
-            args.push(format!("+gameInstanceId:{}", instance_id));
-        }
-
-        if self.is_play_together {
-            args.push("+isPlayTogether:true".to_string());
-        }
-
-        if let Some(launch_data) = &self.launch_data {
-            args.push(format!("+launchData:{}", launch_data));
-        }
-
-        args.extend(self.custom_args.clone());
-
-        args
-    }
+    Url::parse(&candidate)
+        .ok()?
+        .query_pairs()
+        .find(|(key, _)| key.eq_ignore_ascii_case("placeId"))
+        .and_then(|(_, place)| place.parse().ok())
 }
 
 pub fn register_protocol(scheme: &str) -> Result<()> {
@@ -171,4 +188,44 @@ pub fn unregister_protocol(scheme: &str) -> Result<()> {
     }
 
     Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::LaunchParams;
+
+    #[test]
+    fn parses_ticket_launch_uri() {
+        let url = "roblox-player:1+launchmode:play+gameinfo:ABCDEF0123456789ABCDEF0123456789\
++launchtime:1700000000000+placelauncherurl:https%3A%2F%2Fassetgame.roblox.com%2Fgame%2FPlaceLauncher.ashx%3Frequest%3DRequestGame%26placeId%3D1818%26isPlayTogetherGame%3Dfalse\
++browsertrackerid:0+robloxLocale:en_us+gameLocale:en_us";
+
+        let params = LaunchParams::from_url(url).expect("uri should parse");
+        assert!(params.has_ticket, "gameinfo should be treated as a ticket");
+        assert_eq!(params.place_id, 1818, "place id comes from placelauncherurl");
+    }
+
+    #[test]
+    fn parses_experience_link_without_ticket() {
+        let params =
+            LaunchParams::from_url("roblox://experiences/start?placeId=4483381587&launchData=abc123")
+                .expect("uri should parse");
+
+        assert!(!params.has_ticket);
+        assert_eq!(params.place_id, 4483381587);
+        assert_eq!(params.launch_data.as_deref(), Some("abc123"));
+    }
+
+    #[test]
+    fn numeric_gameinfo_is_not_a_ticket() {
+        let params =
+            LaunchParams::from_url("roblox-player:1+launchmode:play+gameinfo:1818").expect("uri should parse");
+
+        assert!(!params.has_ticket);
+        assert_eq!(params.place_id, 0);
+    }
+
+    #[test]
+    fn rejects_foreign_scheme() {
+        assert!(LaunchParams::from_url("https://example.com/?placeId=1").is_err());
+    }
 }

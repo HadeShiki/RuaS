@@ -1,6 +1,7 @@
 use crate::core::{AppError, Result};
 use crate::modules::launcher::Launcher;
-use crate::modules::launcher::args::{LaunchConfig, LaunchContext, validate_launch_config};
+use crate::modules::DeepLinkHandler;
+use crate::modules::launcher::args::LaunchConfig;
 use crate::modules::updater::Updater;
 use crate::modules::settings::SettingsManager;
 use crate::ipc::*;
@@ -186,16 +187,29 @@ pub async fn get_settings(settings: State<'_, SettingsState>) -> Result<Settings
 }
 
 #[tauri::command]
-pub async fn update_launcher_settings(config: LauncherConfig, settings: State<'_, SettingsState>) -> Result<()> {
-    let settings = settings.0.lock().await;
-    settings.update_launcher_settings(crate::core::config::LauncherSettings {
-        roblox_path: config.roblox_path.map(std::path::PathBuf::from),
+pub async fn update_launcher_settings(
+    config: LauncherConfig,
+    settings: State<'_, SettingsState>,
+    launcher: State<'_, LauncherState>,
+) -> Result<()> {
+    let new_settings = crate::core::config::LauncherSettings {
+        roblox_path: config.roblox_path.clone().map(std::path::PathBuf::from),
         auto_detect: config.auto_detect,
-        launch_args: config.launch_args,
+        launch_args: config.launch_args.clone(),
         kill_existing: config.kill_existing,
         wait_for_exit: config.wait_for_exit,
-        custom_client: config.custom_client.map(std::path::PathBuf::from),
-    }).await
+        custom_client: config.custom_client.clone().map(std::path::PathBuf::from),
+    };
+
+    settings
+        .0
+        .lock()
+        .await
+        .update_launcher_settings(new_settings.clone())
+        .await?;
+
+    // ค่าที่เพิ่งบันทึกต้องมีผลกับ launcher ที่รันอยู่ทันที ไม่ใช่หลังรีสตาร์ท
+    launcher.0.lock().await.update_settings(new_settings).await
 }
 
 #[tauri::command]
@@ -255,6 +269,15 @@ pub async fn export_settings(settings: State<'_, SettingsState>) -> Result<Strin
 pub async fn import_settings(json: String, settings: State<'_, SettingsState>) -> Result<()> {
     let settings = settings.0.lock().await;
     settings.import_settings(&json).await
+}
+
+#[tauri::command]
+pub async fn set_protocol_handler(enabled: bool, handler: State<'_, DeepLinkHandler>) -> Result<()> {
+    if enabled {
+        handler.register_protocol()
+    } else {
+        handler.unregister_protocol()
+    }
 }
 
 #[tauri::command]

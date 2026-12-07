@@ -56,39 +56,52 @@ impl RobloxDetector {
             }
         }
 
-        let local_app_data = std::env::var("LOCALAPPDATA").ok();
-        if let Some(base) = local_app_data {
-            let roblox_versions = Path::new(&base).join("Roblox\\Versions");
-            if roblox_versions.exists() {
-                for entry in std::fs::read_dir(&roblox_versions)? {
-                    let entry = entry?;
-                    let version_dir = entry.path();
-                    let player_path = version_dir.join("RobloxPlayerBeta.exe");
-                    if player_path.exists() {
-                        info!("Found Roblox at: {:?}", player_path);
-                        return Ok(Some(player_path));
-                    }
-                }
-            }
-        }
-
-        let program_files = std::env::var("PROGRAMFILES").ok();
-        if let Some(base) = program_files {
-            let path = Path::new(&base).join("Roblox\\Versions");
-            if path.exists() {
-                for entry in std::fs::read_dir(&path)? {
-                    let entry = entry?;
-                    let version_dir = entry.path();
-                    let player_path = version_dir.join("RobloxPlayerBeta.exe");
-                    if player_path.exists() {
-                        info!("Found Roblox at: {:?}", player_path);
-                        return Ok(Some(player_path));
-                    }
-                }
+        for root in Self::version_roots() {
+            if let Some(player_path) = Self::newest_player_in(&root) {
+                info!("Found Roblox at: {:?}", player_path);
+                return Ok(Some(player_path));
             }
         }
 
         Ok(None)
+    }
+
+    #[cfg(target_os = "windows")]
+    fn version_roots() -> Vec<PathBuf> {
+        ["LOCALAPPDATA", "PROGRAMFILES"]
+            .iter()
+            .filter_map(|variable| std::env::var(variable).ok())
+            .map(|base| Path::new(&base).join("Roblox\\Versions"))
+            .filter(|root| root.exists())
+            .collect()
+    }
+
+    /// Roblox เก็บหลายเวอร์ชันไว้พร้อมกัน — ต้องเลือกตัวที่ใหม่ที่สุด ไม่ใช่ตัวแรกที่เจอ
+    #[cfg(target_os = "windows")]
+    fn newest_player_in(root: &Path) -> Option<PathBuf> {
+        let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
+
+        for entry in std::fs::read_dir(root).ok()? {
+            let player_path = entry.ok()?.path().join("RobloxPlayerBeta.exe");
+            if !player_path.exists() {
+                continue;
+            }
+
+            let modified = std::fs::metadata(&player_path)
+                .and_then(|meta| meta.modified())
+                .unwrap_or(std::time::UNIX_EPOCH);
+
+            let is_newer = newest
+                .as_ref()
+                .map(|(best, _)| modified > *best)
+                .unwrap_or(true);
+
+            if is_newer {
+                newest = Some((modified, player_path));
+            }
+        }
+
+        newest.map(|(_, path)| path)
     }
 
     #[cfg(target_os = "windows")]

@@ -12,7 +12,7 @@ use crate::modules::launcher::{
     detector::RobloxDetector,
     protocol::LaunchParams,
     process::ProcessManager,
-    args::{LaunchConfig, LaunchContext, validate_launch_config},
+    args::{LaunchConfig, validate_launch_config},
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -112,59 +112,102 @@ impl Launcher {
 
     pub async fn launch_game(&self, config: LaunchConfig) -> Result<LaunchResult> {
         info!("Launching game: place_id={}", config.place_id);
-
         validate_launch_config(&config)?;
+        self.hand_off(config).await
+    }
 
-        let roblox_path = {
-            let path = self.roblox_path.lock().await;
-            path.clone()
+    /// ส่งต่อลิงก์ให้ OS/Roblox — Roblox เติม auth ticket จาก session ของผู้ใช้เอง
+    /// จึงไม่ต้องเก็บคุกกี้ใด ๆ ในเครื่อง
+    async fn hand_off(&self, config: LaunchConfig) -> Result<LaunchResult> {
+        let uri = config.handoff_uri();
+        info!("Handing off launch to Roblox: {}", uri);
+
+        let kill_existing = self.settings.lock().await.kill_existing;
+        if kill_existing {
+            self.process_manager.kill_all().await.ok();
+        }
+
+        if tauri_plugin_opener::open_url(&uri, None::<&str>).is_err() {
+            let fallback = format!(
+                "https://www.roblox.com/games/start?placeId={}",
+                config.place_id
+            );
+            warn!(
+                "roblox:// handoff failed for {}, falling back to {}",
+                uri, fallback
+            );
+            tauri_plugin_opener::open_url(&fallback, None::<&str>).map_err(|e| {
+                AppError::Process(format!("Could not open Roblox. Is it installed? {}", e))
+            })?;
+        }
+
+        Ok(LaunchResult {
+            success: true,
+            pid: None,
+            place_id: config.place_id,
+            error: None,
+        })
+    }
+
+    /// ส่งต่อ URI ที่มี auth ticket อยู่แล้วไปให้ RobloxPlayerBeta ตรง ๆ
+    /// (URI เดียวกับที่ Bloxstrap ส่งเป็น argument แรก)
+    async fn forward_uri(&self, uri: &str) -> Result<LaunchResult> {
+        info!("Forwarding Roblox launch URI to the player");
+
+        let cached_path = self.roblox_path.lock().await.clone();
+        let roblox_path = match cached_path {
+            Some(path) => path,
+            None => self.detect_roblox().await.map_err(|_| {
+                AppError::RobloxNotFound(
+                    "Roblox is not installed. Install the Roblox player to handle links."
+                        .to_string(),
+                )
+            })?,
         };
 
-        let roblox_path = roblox_path.ok_or_else(|| {
-            AppError::RobloxNotFound("Roblox path not set. Run detect_roblox() first.".to_string())
-        })?;
+        let (kill_existing, launch_args) = {
+            let settings = self.settings.lock().await;
+            (settings.kill_existing, settings.launch_args.clone())
+        };
 
-        let context = LaunchContext::new(roblox_path, config.clone());
-        let args = context.args();
-
-        let settings = self.settings.lock().await;
-        let kill_existing = settings.kill_existing;
-        drop(settings);
+        let mut args = vec![uri.to_string()];
+        args.extend(launch_args);
 
         if kill_existing {
             self.process_manager.kill_all().await.ok();
         }
 
-        match self.process_manager.launch(
-            &context.roblox_path,
-            &args,
-            context.working_directory.as_deref(),
-            Some(config.place_id),
-        ).await {
+        let working_directory = roblox_path.parent().map(|p| p.to_path_buf());
+
+        match self
+            .process_manager
+            .launch(&roblox_path, &args, working_directory.as_deref(), None)
+            .await
+        {
             Ok(pid) => {
-                info!("Game launched successfully with PID: {}", pid);
+                info!("Roblox player started with PID: {}", pid);
 
                 crate::core::events::emit_event(crate::core::events::AppEvent::Launcher(
                     crate::core::events::LauncherEvent::GameLaunched {
                         pid,
-                        place_id: config.place_id,
+                        place_id: 0,
                     },
                 ))?;
 
                 Ok(LaunchResult {
                     success: true,
                     pid: Some(pid),
-                    place_id: config.place_id,
+                    place_id: 0,
                     error: None,
                 })
             }
             Err(e) => {
                 let error_msg = e.to_string();
-                warn!("Game launch failed: {}", error_msg);
+                warn!("Forwarding launch URI failed: {}", error_msg);
 
                 crate::core::events::emit_event(crate::core::events::AppEvent::Launcher(
                     crate::core::events::LauncherEvent::GameLaunchFailed {
-                        place_id: config.place_id,
+                        place_id: 0,
                         error: error_msg.clone(),
                     },
                 ))?;
@@ -172,7 +215,7 @@ impl Launcher {
                 Ok(LaunchResult {
                     success: false,
                     pid: None,
-                    place_id: config.place_id,
+                    place_id: 0,
                     error: Some(error_msg),
                 })
             }
@@ -181,8 +224,13 @@ impl Launcher {
 
     pub async fn launch_from_url(&self, url: &str) -> Result<LaunchResult> {
         let params = LaunchParams::from_url(url)?;
+
+        if params.has_ticket {
+            return self.forward_uri(&params.raw).await;
+        }
+
         let config = LaunchConfig::from_params(params);
-        self.launch_game(config).await
+        self.hand_off(config).await
     }
 
     pub async fn get_active_processes(&self) -> Vec<crate::modules::launcher::process::RobloxProcess> {
